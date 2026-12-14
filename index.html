@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Системный Анализ — Практика №5: Моделирование бизнес-процессов в BPMN 2.0</title>
-  
+  <title>Системный Анализ — Практика №6: Имитационное моделирование (EPC и БП «Симулятор»)</title>
+
   <!-- Favicon -->
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔄</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
 
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,8 +54,8 @@
 
   <!-- Top Announcement Bar -->
   <div class="bg-gradient-to-r from-indigo-700 via-purple-700 to-indigo-800 text-white text-xs py-1.5 px-4 text-center font-medium shadow-inner flex items-center justify-center gap-2">
-    <span>🎓 ТУСУР • Системный анализ • Практическая работа №5: Моделирование в BPMN 2.0</span>
-    <span class="hidden md:inline bg-white/20 px-2 py-0.5 rounded text-[11px]">Лектор: проф. Захарова А.А.</span>
+    <span>🎓 ТУСУР • Системный анализ • Практическая работа №6: Имитационное моделирование и анализ БП</span>
+    <span class="hidden md:inline bg-white/20 px-2 py-0.5 rounded text-[11px]">EPC + БП «Симулятор»</span>
   </div>
 
   <!-- Header -->
@@ -63,14 +63,14 @@
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white font-bold text-xl shadow-md shadow-indigo-500/20">
-          ⚙️
+          📊
         </div>
         <div>
           <h1 class="text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight flex items-center gap-2">
-            Системный Анализ <span class="text-xs px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold uppercase tracking-wider">BPMN 2.0</span>
+            Системный Анализ <span class="text-xs px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-bold uppercase tracking-wider">ПР №6 • EPC</span>
           </h1>
           <p id="header-subtitle" class="text-xs text-slate-500 dark:text-slate-400">
-            Практическая работа №5: 11 вопросов к защите отчета
+            Практическая работа №6: 33 контрольных вопроса к защите отчета
           </p>
         </div>
       </div>
@@ -78,10 +78,10 @@
       <!-- Quick Search & Actions -->
       <div class="flex items-center gap-2">
         <div class="relative hidden sm:block w-48 md:w-64">
-          <input 
-            type="text" 
-            id="global-search" 
-            placeholder="Поиск по 11 вопросам..." 
+          <input
+            type="text"
+            id="global-search"
+            placeholder="Поиск по 33 вопросам..."
             class="w-full text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
           >
           <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -104,42 +104,42 @@
     <!-- Navigation Tabs -->
     <nav class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 dark:border-slate-800 hidden sm:flex space-x-6 overflow-x-auto">
       <button data-tab-target="cheatsheet" class="py-3 px-1 border-b-2 font-medium text-xs md:text-sm transition flex items-center gap-1.5 active border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 shrink-0">
-        <span id="nav-cheatsheet-label">⚡ Шпаргалка к защите (11 вопросов)</span>
+        <span id="nav-cheatsheet-label">⚡ Шпаргалка к защите (33 вопроса)</span>
       </button>
       <button data-tab-target="theory" class="py-3 px-1 border-b-2 font-medium text-xs md:text-sm border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 transition flex items-center gap-1.5 shrink-0">
-        <span>📚 База знаний BPMN 2.0</span>
+        <span>📚 Теория ПР №6 (EPC)</span>
       </button>
       <button data-tab-target="calculators" class="py-3 px-1 border-b-2 font-medium text-xs md:text-sm border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 transition flex items-center gap-1.5 shrink-0">
-        <span id="nav-calc-label">🔀 Симулятор шлюзов & Правила</span>
+        <span id="nav-calc-label">📈 Распределения & Правила EPC</span>
       </button>
       <button data-tab-target="flashcards" class="py-3 px-1 border-b-2 font-medium text-xs md:text-sm border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 transition flex items-center gap-1.5 shrink-0">
-        <span>🃏 Флэш-карточки</span>
+        <span>🃏 Флэш-карточки (20)</span>
       </button>
       <button data-tab-target="quiz" class="py-3 px-1 border-b-2 font-medium text-xs md:text-sm border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 transition flex items-center gap-1.5 shrink-0">
-        <span>📝 Экзаменационный тренажер</span>
+        <span>📝 Тест (15)</span>
       </button>
     </nav>
   </header>
 
-  <!-- Status / Info Banner for PR-5 -->
-  <div class="no-print bg-slate-100/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700/80 backdrop-blur py-2.5">
+  <!-- Status / Info Banner for PR-6 -->
+  <div class="bg-slate-100/90 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700/80 backdrop-blur py-2.5">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
       <div class="flex items-center gap-2">
         <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-indigo-600 text-white shadow-xs">
-          Практика №5
+          Практика №6
         </span>
         <span class="font-semibold text-slate-700 dark:text-slate-300">
-          Моделирование бизнес-процессов в нотации BPMN 2.0 (AS-IS)
+          Имитационное моделирование и анализ бизнес-процессов (EPC + БП «Симулятор»)
         </span>
       </div>
-      <div class="flex items-center gap-3 text-slate-500 dark:text-slate-400">
-        <span>📋 11 контрольных вопросов</span>
+      <div class="flex items-center gap-3 text-slate-500 dark:text-slate-400 flex-wrap justify-center">
+        <span>📋 33 вопроса</span>
         <span>•</span>
-        <span>5 шлюзов</span>
+        <span>5 распределений</span>
         <span>•</span>
-        <span>8 типов задач</span>
+        <span>2 запрета EPC</span>
         <span>•</span>
-        <span>5 подпроцессов</span>
+        <span>AS-IS → TO-BE</span>
       </div>
     </div>
   </div>
@@ -148,13 +148,13 @@
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 mb-16 sm:mb-8">
 
     <!-- Progress & Motivation Bar -->
-    <div class="no-print bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 mb-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Прогресс готовности к защите</span>
         </div>
         <p id="overall-progress-text" class="text-sm font-semibold text-slate-700 dark:text-slate-200 mt-0.5">
-          0/11 вопросов изучено
+          0/33 вопросов изучено
         </p>
       </div>
       <div class="w-full md:w-64 bg-slate-100 dark:bg-slate-700 rounded-full h-2.5 overflow-hidden">
@@ -162,61 +162,72 @@
       </div>
     </div>
 
-    <!-- TAB 1: CHEAT SHEET (11 QUESTIONS) -->
-    <section id="tab-cheatsheet" class="tab-pane active space-y-6">
-      
+    <!-- TAB 1: CHEAT SHEET (33 QUESTIONS) -->
+    <section id="tab-cheatsheet" class="tab-pane active space-y-5">
+
       <!-- Top description & Mobile search -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 id="cheatsheet-heading" class="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
-            Шпаргалка: 11 вопросов к защите (BPMN 2.0)
+            Шпаргалка: 33 контрольных вопроса к защите ПР №6
           </h2>
           <p class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Переключайте режим ответов под свой стиль запоминания: формулировки из методички, улучшенные ответы с тонкостями стандарта или ультра-блиц.
+            Ответы сверены строго по методичке ТУСУР (ПР №6) и официальной справке «БП Симулятор», указанной в задании.
           </p>
         </div>
         <div class="sm:hidden w-full">
-          <input 
-            type="text" 
+          <input
+            type="text"
             oninput="document.getElementById('global-search').value = this.value; document.getElementById('global-search').dispatchEvent(new Event('input'))"
-            placeholder="Поиск по 11 вопросам..." 
+            placeholder="Поиск по 33 вопросам..."
             class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2"
           >
         </div>
       </div>
 
-      <!-- Answer Mode Toggle (User vs Improved vs Chicken) -->
-      <div class="no-print bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 sm:p-3.5 mb-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Answer Mode Toggle (Strict vs Draft vs Chicken) -->
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl p-3 sm:p-3.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
           </div>
           <div>
-            <div class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Режим формулировки ответов</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">Выберите вариант: точный текст из файла, улучшенный экспертный или блиц</div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Режим ответов</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">По умолчанию — проверенные ответы строго по методичке и справке БП «Симулятор»</div>
           </div>
         </div>
 
         <div class="inline-flex rounded-lg p-1 bg-slate-100 dark:bg-slate-700/70 border border-slate-200/80 dark:border-slate-600 self-stretch sm:self-auto flex-wrap sm:flex-nowrap gap-1" id="answer-mode-toggle" role="group">
-          <button type="button" id="btn-mode-user" title="Точные исходные формулировки студента из файла методички" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all duration-150 flex items-center justify-center gap-1.5 shadow-sm bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/30">
+          <button type="button" id="btn-mode-strict" title="Выверенные ответы строго по методичке ПР №6 и официальной справке БП Симулятор" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all duration-150 flex items-center justify-center gap-1.5 shadow-sm bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-500/30">
             <span class="text-sm">🎯</span>
-            <span>Твой вариант (из файла)</span>
+            <span>Строго по файлу</span>
           </button>
-          <button type="button" id="btn-mode-improved" title="Улучшенные экзаменационные ответы: нюансы BPMN 2.0, правила преподавателя и подводные камни" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent">
-            <span class="text-sm">⭐</span>
-            <span>Улучшенные (BPMN Pro)</span>
+          <button type="button" id="btn-mode-draft" title="Исходная основа ответов из чата" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent">
+            <span class="text-sm">📝</span>
+            <span>Основа (черновик)</span>
           </button>
-          <button type="button" id="btn-mode-chicken" title="Вариант «Цыпленок» — ультра-лаконичный блиц для моментального заучивания перед ответом" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent">
+          <button type="button" id="btn-mode-chicken" title="Ультра-короткий блиц для быстрого повторения перед защитой" class="flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-transparent">
             <span class="text-sm">🐥</span>
             <span>Цыплёнок (Блиц)</span>
           </button>
         </div>
       </div>
 
+      <!-- Category Filter Bar -->
+      <div class="flex flex-wrap items-center gap-2 text-xs" id="category-filter-bar">
+        <button data-group="all" class="cat-filter-btn px-3 py-1.5 rounded-lg font-bold bg-indigo-600 text-white shadow-xs transition">Все (33)</button>
+        <button data-group="im" class="cat-filter-btn px-3 py-1.5 rounded-lg font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 transition">ИМ (1–3)</button>
+        <button data-group="epc" class="cat-filter-btn px-3 py-1.5 rounded-lg font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 transition">EPC (4–7)</button>
+        <button data-group="objects" class="cat-filter-btn px-3 py-1.5 rounded-lg font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 transition">Объекты (8)</button>
+        <button data-group="props" class="cat-filter-btn px-3 py-1.5 rounded-lg font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 transition">Свойства (9–23)</button>
+        <button data-group="sim" class="cat-filter-btn px-3 py-1.5 rounded-lg font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 transition">Симуляция (24–28)</button>
+        <button data-group="analysis" class="cat-filter-btn px-3 py-1.5 rounded-lg font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 transition">Анализ (29–33)</button>
+      </div>
+
       <!-- Quick Index of Questions -->
-      <div id="quick-index-container" class="no-print bg-indigo-50/50 dark:bg-slate-800/40 border border-indigo-100 dark:border-slate-700/60 rounded-xl p-3.5 mb-6 text-xs flex flex-wrap items-center gap-2">
-        <span class="font-bold text-slate-700 dark:text-slate-300 mr-1 flex items-center">Быстрый переход:</span>
-        <div id="quick-index-pills" class="flex flex-wrap gap-2"></div>
+      <div id="quick-index-container" class="bg-indigo-50/50 dark:bg-slate-800/40 border border-indigo-100 dark:border-slate-700/60 rounded-xl p-3.5 text-xs flex flex-wrap items-center gap-1.5">
+        <span class="font-bold text-slate-700 dark:text-slate-300 mr-1 flex items-center">Переход:</span>
+        <div id="quick-index-pills" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <!-- Questions List -->
@@ -230,110 +241,94 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 class="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
-            Теоретический справочник BPMN 2.0
+            Теоретический справочник ПР №6
           </h2>
           <p class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Полные теоретические сведения из методических указаний ТУСУР (главы 1.2.1 – 1.2.8).
+            Выжимка из методических указаний ТУСУР: ИМ, нотация EPC, требования к модели и разбор «Библиотечного обслуживания».
           </p>
         </div>
         <div class="w-full sm:w-64">
-          <input 
-            type="text" 
-            id="theory-search" 
-            placeholder="Поиск по теории..." 
+          <input
+            type="text"
+            id="theory-search"
+            placeholder="Поиск по теории..."
             class="w-full text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2"
           >
         </div>
       </div>
 
-      <!-- Theory Sections Accordion / Cards -->
       <div id="theory-container" class="space-y-4">
         <!-- Rendered via app.js -->
       </div>
     </section>
 
-    <!-- TAB 3: INTERACTIVE LAB & SIMULATORS (BPMN 2.0) -->
+    <!-- TAB 3: INTERACTIVE LAB (DISTRIBUTIONS & EPC RULES) -->
     <section id="tab-calculators" class="tab-pane hidden space-y-8">
       <div>
         <h2 id="calculators-heading" class="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
-          Интерактивная лаборатория BPMN 2.0
+          Интерактивная лаборатория ПР №6
         </h2>
         <p id="calculators-subheading" class="text-xs md:text-sm text-slate-500 dark:text-slate-400">
-          Живой симулятор маршрутизации токенов в шлюзах и интерактивный инспектор правил моделирования.
+          Визуализатор 5 типов распределений Генератора задач в «БП Симулятор» и инспектор правил EPC и ловушек защиты.
         </p>
       </div>
 
-      <!-- SIMULATOR 1: GATEWAY FLOW SIMULATOR -->
+      <!-- SIMULATOR 1: TASK GENERATOR DISTRIBUTIONS -->
       <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 md:p-6 shadow-sm">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700 pb-4 mb-5">
           <div>
             <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black">🔀</span>
-              Симулятор шлюзов: движение токенов (Split & Join)
+              <span class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black">📈</span>
+              5 распределений Генератора задач (БП «Симулятор»)
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Наглядно посмотрите, как токены ветвятся и собираются в шлюзах XOR, AND, OR и Событийном.
+              Переключайте тип распределения (вопрос №24), чтобы увидеть форму потока задач и готовый экономический пример.
             </p>
           </div>
 
-          <!-- Gateway Selector Buttons -->
-          <div class="inline-flex rounded-lg p-1 bg-slate-100 dark:bg-slate-700/80 border border-slate-200 dark:border-slate-600 gap-1 flex-wrap" id="sim-gateway-toggle">
-            <button data-gw="xor" class="sim-gw-btn px-3 py-1.5 rounded-md text-xs font-bold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs">
-              XOR (Исключающий)
-            </button>
-            <button data-gw="and" class="sim-gw-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900">
-              AND (Параллельный)
-            </button>
-            <button data-gw="or" class="sim-gw-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900">
-              OR (Включающий)
-            </button>
-            <button data-gw="event" class="sim-gw-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900">
-              Событийный
-            </button>
+          <div class="inline-flex rounded-lg p-1 bg-slate-100 dark:bg-slate-700/80 border border-slate-200 dark:border-slate-600 gap-1 flex-wrap" id="dist-toggle">
+            <button data-dist="periodic" class="dist-btn px-2.5 py-1.5 rounded-md text-xs font-bold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs">Периодически</button>
+            <button data-dist="uniform" class="dist-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300">Равномерно</button>
+            <button data-dist="normal" class="dist-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300">Нормально</button>
+            <button data-dist="fading" class="dist-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300">Случайный фединг</button>
+            <button data-dist="growth" class="dist-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300">Случайный рост</button>
           </div>
         </div>
 
-        <!-- Controls for current gateway -->
-        <div id="sim-controls-container" class="mb-5 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-700">
-          <!-- Populated dynamically via app.js -->
-        </div>
-
-        <!-- Visual Canvas / Diagram Area -->
+        <!-- Visual Canvas -->
         <div class="relative bg-slate-900 rounded-xl p-4 sm:p-6 text-white overflow-hidden border border-slate-800 shadow-inner">
           <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
-            <span>Интерактивная диаграмма потока</span>
-            <span id="sim-status-pill" class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono text-[11px]">
-              Готов к запуску токена
-            </span>
+            <span>Интенсивность поступления задач за рабочий период (09:00 → 19:00)</span>
+            <button id="dist-resample-btn" class="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-[11px] transition">
+              🔄 Перегенерировать поток
+            </button>
           </div>
 
-          <!-- SVG Diagram -->
-          <div class="w-full overflow-x-auto flex justify-center py-4">
-            <svg id="sim-svg-canvas" class="w-[680px] h-[220px]" viewBox="0 0 680 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <div class="w-full overflow-x-auto flex justify-center py-2">
+            <svg id="dist-svg-canvas" class="w-[680px] h-[210px]" viewBox="0 0 680 210" fill="none" xmlns="http://www.w3.org/2000/svg">
               <!-- Rendered via app.js -->
             </svg>
           </div>
 
-          <!-- Explanation box -->
-          <div id="sim-explanation-box" class="mt-3 p-3.5 bg-slate-800/80 rounded-lg border border-slate-700 text-xs md:text-sm text-slate-200 leading-relaxed font-sans">
-            <!-- Dynamic explanation text -->
+          <div id="dist-explanation-box" class="mt-3 p-3.5 bg-slate-800/80 rounded-lg border border-slate-700 text-xs md:text-sm text-slate-200 leading-relaxed">
+            <!-- Dynamic explanation -->
           </div>
         </div>
       </div>
 
-      <!-- SIMULATOR 2: BPMN RULE INSPECTOR -->
+      <!-- SIMULATOR 2: EPC & BP SIMULATOR RULE INSPECTOR -->
       <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 md:p-6 shadow-sm">
         <div class="border-b border-slate-100 dark:border-slate-700 pb-4 mb-5">
           <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black">⚖️</span>
-            Инспектор правил и ловушек защиты BPMN 2.0
+            Инспектор правил EPC и ловушек БП «Симулятор»
           </h3>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Нажимайте на спорные ситуации моделирования, чтобы мгновенно проверить правила стандарта и узнать, как отвечать преподавателю.
+            Нажмите на карточку, чтобы увидеть вердикт по методичке ПР №6 и точный ответ для преподавателя.
           </p>
         </div>
 
-        <div id="bpmn-rules-matrix" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div id="epc-rules-matrix" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <!-- Populated dynamically via app.js -->
         </div>
       </div>
@@ -344,17 +339,15 @@
       <div class="max-w-2xl mx-auto">
         <div class="text-center mb-6">
           <h2 class="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
-            Флэш-карточки к защите BPMN 2.0
+            Флэш-карточки к защите ПР №6
           </h2>
           <p class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Нажимайте на карточку (или клавишу Пробел), чтобы перевернуть. Тренируйте память перед заходом в аудиторию!
+            Нажимайте на карточку (или клавишу Пробел), чтобы перевернуть. Стрелки ← / → переключают карточки.
           </p>
         </div>
 
-        <!-- Flashcard Viewport -->
         <div class="perspective-1000 w-full h-80 my-4 cursor-pointer" id="flashcard">
           <div id="flashcard-inner" class="flashcard-inner relative w-full h-full text-center">
-            
             <!-- Front -->
             <div class="absolute w-full h-full backface-hidden bg-white dark:bg-slate-800 border-2 border-indigo-200 dark:border-indigo-900/60 rounded-2xl shadow-lg p-6 flex flex-col justify-between items-center">
               <span id="flashcard-category" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
@@ -364,7 +357,6 @@
                 Вопрос карточки
               </p>
               <span class="text-xs text-slate-400 flex items-center gap-1">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/></svg>
                 Нажмите для ответа (или Пробел)
               </span>
             </div>
@@ -384,18 +376,17 @@
           </div>
         </div>
 
-        <!-- Controls -->
         <div class="flex items-center justify-between mt-6">
           <button id="fc-prev" class="px-4 py-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1 shadow-xs">
             ← Назад
           </button>
-          
+
           <div class="flex items-center gap-2">
             <button id="fc-know" class="px-3.5 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition flex items-center gap-1">
               ✓ Знаю
             </button>
             <span id="fc-counter" class="text-xs font-bold text-slate-500 dark:text-slate-400 px-2 font-mono">
-              1 / 11
+              1 / 20
             </span>
             <button id="fc-dont-know" class="px-3.5 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-700 dark:text-amber-300 hover:bg-amber-100 transition flex items-center gap-1">
               ? Повторить
@@ -414,10 +405,10 @@
       <div class="max-w-2xl mx-auto">
         <div class="text-center mb-6">
           <h2 class="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
-            Экзаменационный тренажер BPMN 2.0
+            Экзаменационный тренажер ПР №6
           </h2>
           <p class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            12 каверзных вопросов с моментальной проверкой и подробным объяснением ошибок.
+            15 вопросов по методичке и БП «Симулятор» с моментальной проверкой и разбором ошибок.
           </p>
         </div>
 
@@ -433,15 +424,15 @@
   <nav class="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 flex justify-around py-2 px-1 text-[10px]">
     <button data-tab-target="cheatsheet" class="flex flex-col items-center gap-1 px-2 py-1 text-indigo-600 dark:text-indigo-400 font-bold active">
       <span class="text-base">⚡</span>
-      <span>Шпаргалка</span>
+      <span>Вопросы</span>
     </button>
     <button data-tab-target="theory" class="flex flex-col items-center gap-1 px-2 py-1 text-slate-500 dark:text-slate-400 font-medium">
       <span class="text-base">📚</span>
       <span>Теория</span>
     </button>
     <button data-tab-target="calculators" class="flex flex-col items-center gap-1 px-2 py-1 text-slate-500 dark:text-slate-400 font-medium">
-      <span class="text-base">🔀</span>
-      <span>Шлюзы</span>
+      <span class="text-base">📈</span>
+      <span>Лаба</span>
     </button>
     <button data-tab-target="flashcards" class="flex flex-col items-center gap-1 px-2 py-1 text-slate-500 dark:text-slate-400 font-medium">
       <span class="text-base">🃏</span>
@@ -456,9 +447,9 @@
   <!-- Footer -->
   <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
     <div class="max-w-6xl mx-auto px-4">
-      <p>ТУСУР • Кафедра САПР / АОИ • Системный анализ • Практическая работа №5</p>
+      <p>ТУСУР • Системный анализ • Практическая работа №6: Имитационное моделирование и анализ бизнес-процессов</p>
       <p class="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-        Материалы соответствуют методическим указаниям проф. Захаровой А.А. и международному стандарту OMG BPMN 2.0.
+        Материалы составлены строго по методическим указаниям ПР №6 и справочной системе «БП Симулятор» (bpsimulator.com/ru/help/).
       </p>
     </div>
   </footer>

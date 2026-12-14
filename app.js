@@ -1,5 +1,6 @@
 // ============================================================================
-// APP.JS — Интерактивная платформа подготовки к защите ПР №5 (BPMN 2.0)
+// APP.JS — Интерактивная платформа подготовки к защите ПР №6
+// (Имитационное моделирование, нотация EPC и БП «Симулятор»)
 // ============================================================================
 
 (function () {
@@ -10,15 +11,16 @@
   // --------------------------------------------------------------------------
   const state = {
     activeTab: 'cheatsheet',
-    answerMode: localStorage.getItem('sa_bpmn_mode') || 'user', // 'user', 'improved', 'chicken'
+    answerMode: localStorage.getItem('sa_pr6_mode') || 'strict', // 'strict', 'draft', 'chicken'
+    activeGroup: 'all', // 'all', 'im', 'epc', 'objects', 'props', 'sim', 'analysis'
     searchQuery: '',
-    learnedQuestions: new Set(JSON.parse(localStorage.getItem('sa_bpmn_learned') || '[]')),
-    
+    learnedQuestions: new Set(JSON.parse(localStorage.getItem('sa_pr6_learned') || '[]')),
+
     // Флэш-карты
     flashcards: [...(window.APP_DATA ? window.APP_DATA.flashcards : [])],
     currentCardIndex: 0,
     isCardFlipped: false,
-    knownCards: new Set(JSON.parse(localStorage.getItem('sa_bpmn_known_cards') || '[]')),
+    knownCards: new Set(JSON.parse(localStorage.getItem('sa_pr6_known_cards') || '[]')),
 
     // Тестирование
     quizIndex: 0,
@@ -26,64 +28,101 @@
     selectedOption: null,
     isAnswered: false,
 
-    // Симулятор шлюзов
-    simGateway: 'xor', // 'xor', 'and', 'or', 'event'
-    simXorChoice: 'cond1', // 'cond1', 'cond2', 'default'
-    simOrBranches: { a: true, b: false, c: true },
-    simEventTriggered: null, // 'msg' or 'timer'
-    isSimRunning: false
+    // Лаборатория распределений
+    activeDist: 'periodic' // 'periodic', 'uniform', 'normal', 'fading', 'growth'
   };
 
   // --------------------------------------------------------------------------
-  // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ (HELPERS)
+  // MARKDOWN ПАРСЕР (с поддержкой таблиц и заголовков h4)
   // --------------------------------------------------------------------------
+  function formatInline(text) {
+    return text
+      .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-slate-900 dark:text-white">$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
+      .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded text-xs font-mono bg-slate-100 dark:bg-slate-700/80 text-indigo-600 dark:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-600">$1</code>');
+  }
 
-  // Простой и безопасный Markdown-парсер в HTML
   function parseMarkdown(mdText) {
     if (!mdText) return '';
-    let html = mdText
-      // Заголовки
-      .replace(/^### (.*$)/gim, '<h4 class="text-sm font-bold text-slate-800 dark:text-slate-200 mt-3 mb-1.5">$1</h4>')
-      .replace(/^## (.*$)/gim, '<h3 class="text-base font-bold text-slate-900 dark:text-white mt-4 mb-2">$1</h3>')
-      // Жирный и курсив
-      .replace(/\*\*(.*?)\*\*/gim, '<strong class="font-bold text-slate-900 dark:text-white">$1</strong>')
-      .replace(/\*(.*?)\*/gim, '<em class="italic">$1</em>')
-      // Инлайн-код
-      .replace(/`([^`]+)`/gim, '<code class="px-1.5 py-0.5 rounded text-xs font-mono bg-slate-100 dark:bg-slate-700/80 text-indigo-600 dark:text-indigo-400 font-semibold border border-slate-200 dark:border-slate-600">$1</code>')
-      // Цитаты
-      .replace(/^>\s+(.*$)/gim, '<div class="my-2 p-2.5 bg-amber-50 dark:bg-amber-950/40 border-l-3 border-amber-500 rounded-r text-xs text-amber-900 dark:text-amber-200">$1</div>');
-
-    // Списки
-    const lines = html.split('\n');
+    const lines = mdText.split('\n');
+    let res = [];
     let inUl = false;
     let inOl = false;
-    let res = [];
+    let i = 0;
 
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (line.startsWith('* ') || line.startsWith('- ')) {
+    function closeLists() {
+      if (inUl) { res.push('</ul>'); inUl = false; }
+      if (inOl) { res.push('</ol>'); inOl = false; }
+    }
+
+    while (i < lines.length) {
+      const rawLine = lines[i];
+      const line = rawLine.trim();
+
+      // Проверка на Markdown-таблицу
+      if (line.startsWith('|') && line.endsWith('|') && i + 1 < lines.length && lines[i + 1].trim().startsWith('|') && lines[i + 1].includes('---')) {
+        closeLists();
+        const headers = line.slice(1, -1).split('|').map(c => c.trim());
+        i += 2; // пропускаем заголовок и разделитель
+        const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+          rows.push(lines[i].trim().slice(1, -1).split('|').map(c => c.trim()));
+          i++;
+        }
+        let tableHtml = '<div class="overflow-x-auto my-3 rounded-lg border border-slate-200 dark:border-slate-700"><table class="w-full text-left text-xs md:text-sm border-collapse">';
+        tableHtml += '<thead class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200"><tr>';
+        headers.forEach(h => {
+          tableHtml += `<th class="px-3 py-2 font-bold border-b border-slate-200 dark:border-slate-700">${formatInline(h)}</th>`;
+        });
+        tableHtml += '</tr></thead><tbody class="divide-y divide-slate-200 dark:divide-slate-700 bg-white/70 dark:bg-slate-900/40">';
+        rows.forEach(r => {
+          tableHtml += '<tr>';
+          r.forEach(cell => {
+            tableHtml += `<td class="px-3 py-2 align-top text-slate-700 dark:text-slate-300 leading-relaxed">${formatInline(cell)}</td>`;
+          });
+          tableHtml += '</tr>';
+        });
+        tableHtml += '</tbody></table></div>';
+        res.push(tableHtml);
+        continue;
+      }
+
+      if (line.startsWith('#### ')) {
+        closeLists();
+        res.push(`<h5 class="text-sm font-extrabold text-indigo-700 dark:text-indigo-300 mt-3.5 mb-1">${formatInline(line.slice(5))}</h5>`);
+      } else if (line.startsWith('### ')) {
+        closeLists();
+        res.push(`<h4 class="text-sm md:text-base font-bold text-slate-800 dark:text-slate-200 mt-3.5 mb-1.5">${formatInline(line.slice(4))}</h4>`);
+      } else if (line.startsWith('## ')) {
+        closeLists();
+        res.push(`<h3 class="text-base font-bold text-slate-900 dark:text-white mt-4 mb-2">${formatInline(line.slice(3))}</h3>`);
+      } else if (line.startsWith('> ')) {
+        closeLists();
+        res.push(`<div class="my-2 p-2.5 bg-amber-50 dark:bg-amber-950/40 border-l-4 border-amber-500 rounded-r text-xs text-amber-900 dark:text-amber-200 leading-relaxed">${formatInline(line.slice(2))}</div>`);
+      } else if (line.startsWith('* ') || line.startsWith('- ') || line.startsWith('• ')) {
+        if (inOl) { res.push('</ol>'); inOl = false; }
         if (!inUl) {
           res.push('<ul class="list-disc list-inside space-y-1.5 my-2 text-slate-700 dark:text-slate-300">');
           inUl = true;
         }
-        res.push(`<li class="leading-relaxed pl-1">${line.substring(2)}</li>`);
+        res.push(`<li class="leading-relaxed pl-1">${formatInline(line.substring(2))}</li>`);
       } else if (/^\d+\.\s/.test(line)) {
+        if (inUl) { res.push('</ul>'); inUl = false; }
         if (!inOl) {
           res.push('<ol class="list-decimal list-inside space-y-1.5 my-2 text-slate-700 dark:text-slate-300">');
           inOl = true;
         }
-        res.push(`<li class="leading-relaxed pl-1">${line.replace(/^\d+\.\s/, '')}</li>`);
+        res.push(`<li class="leading-relaxed pl-1">${formatInline(line.replace(/^\d+\.\s/, ''))}</li>`);
       } else {
-        if (inUl) { res.push('</ul>'); inUl = false; }
-        if (inOl) { res.push('</ol>'); inOl = false; }
+        closeLists();
         if (line.length > 0) {
-          res.push(`<p class="leading-relaxed my-1 text-slate-700 dark:text-slate-300">${line}</p>`);
+          res.push(`<p class="leading-relaxed my-1.5 text-slate-700 dark:text-slate-300">${formatInline(line)}</p>`);
         }
       }
+      i++;
     }
-    if (inUl) res.push('</ul>');
-    if (inOl) res.push('</ol>');
 
+    closeLists();
     return res.join('\n');
   }
 
@@ -92,9 +131,9 @@
   // --------------------------------------------------------------------------
   function initTheme() {
     const themeBtn = document.getElementById('theme-toggle');
-    const isDark = localStorage.getItem('sa_theme') === 'dark' || 
+    const isDark = localStorage.getItem('sa_theme') === 'dark' ||
                    (!localStorage.getItem('sa_theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    
+
     if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
@@ -113,32 +152,25 @@
   // НАВИГАЦИЯ ПО ВКЛАДКАМ (TABS)
   // --------------------------------------------------------------------------
   function initTabs() {
-    const tabButtons = document.querySelectorAll('[data-tab-target]');
-    tabButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.tabTarget;
-        switchTab(target);
-      });
+    document.querySelectorAll('[data-tab-target]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tabTarget));
     });
   }
 
   function switchTab(tabId) {
     state.activeTab = tabId;
 
-    // Скрываем все панели
     document.querySelectorAll('.tab-pane').forEach(pane => {
       pane.classList.add('hidden');
       pane.classList.remove('active');
     });
 
-    // Показываем целевую панель
     const targetPane = document.getElementById(`tab-${tabId}`);
     if (targetPane) {
       targetPane.classList.remove('hidden');
       targetPane.classList.add('active');
     }
 
-    // Обновляем состояние кнопок (десктоп + мобайл)
     document.querySelectorAll('[data-tab-target]').forEach(btn => {
       if (btn.dataset.tabTarget === tabId) {
         btn.classList.add('active', 'border-indigo-600', 'text-indigo-600', 'dark:border-indigo-400', 'dark:text-indigo-400');
@@ -149,13 +181,11 @@
       }
     });
 
-    // При переключении рендерим специфические компоненты
     if (tabId === 'theory') {
       renderTheory();
     } else if (tabId === 'calculators') {
-      renderSimGatewayControls();
-      renderSimSvg();
-      renderBpmnRules();
+      renderDistributionSim();
+      renderEpcRules();
     } else if (tabId === 'flashcards') {
       renderFlashcard();
     } else if (tabId === 'quiz') {
@@ -166,76 +196,107 @@
   }
 
   // --------------------------------------------------------------------------
-  // РЕЖИМЫ ОТВЕТОВ (USER vs IMPROVED vs CHICKEN)
+  // РЕЖИМЫ ОТВЕТОВ (STRICT vs DRAFT vs CHICKEN)
   // --------------------------------------------------------------------------
   function initAnswerMode() {
-    const btnUser = document.getElementById('btn-mode-user');
-    const btnImproved = document.getElementById('btn-mode-improved');
-    const btnChicken = document.getElementById('btn-mode-chicken');
-
-    if (btnUser) {
-      btnUser.addEventListener('click', () => setAnswerMode('user'));
-    }
-    if (btnImproved) {
-      btnImproved.addEventListener('click', () => setAnswerMode('improved'));
-    }
-    if (btnChicken) {
-      btnChicken.addEventListener('click', () => setAnswerMode('chicken'));
-    }
-
+    document.getElementById('btn-mode-strict')?.addEventListener('click', () => setAnswerMode('strict'));
+    document.getElementById('btn-mode-draft')?.addEventListener('click', () => setAnswerMode('draft'));
+    document.getElementById('btn-mode-chicken')?.addEventListener('click', () => setAnswerMode('chicken'));
     updateAnswerModeUI();
   }
 
   function setAnswerMode(mode) {
     state.answerMode = mode;
-    localStorage.setItem('sa_bpmn_mode', mode);
+    localStorage.setItem('sa_pr6_mode', mode);
     updateAnswerModeUI();
     renderQuestions();
   }
 
   function updateAnswerModeUI() {
-    const btnUser = document.getElementById('btn-mode-user');
-    const btnImproved = document.getElementById('btn-mode-improved');
+    const btnStrict = document.getElementById('btn-mode-strict');
+    const btnDraft = document.getElementById('btn-mode-draft');
     const btnChicken = document.getElementById('btn-mode-chicken');
 
     const activeClasses = ['bg-white', 'dark:bg-slate-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm', 'font-bold', 'border', 'border-indigo-200/50', 'dark:border-indigo-500/30'];
     const activeChickenClasses = ['bg-amber-100', 'dark:bg-amber-900/60', 'text-amber-900', 'dark:text-amber-200', 'shadow-sm', 'font-bold', 'border', 'border-amber-300', 'dark:border-amber-700'];
     const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-white', 'border', 'border-transparent', 'font-medium'];
 
-    [btnUser, btnImproved, btnChicken].forEach(btn => {
+    [btnStrict, btnDraft, btnChicken].forEach(btn => {
       if (!btn) return;
       btn.classList.remove(...activeClasses, ...activeChickenClasses, ...inactiveClasses);
     });
 
     if (state.answerMode === 'chicken') {
-      if (btnChicken) btnChicken.classList.add(...activeChickenClasses);
-      if (btnUser) btnUser.classList.add(...inactiveClasses);
-      if (btnImproved) btnImproved.classList.add(...inactiveClasses);
-    } else if (state.answerMode === 'improved') {
-      if (btnImproved) btnImproved.classList.add(...activeClasses);
-      if (btnUser) btnUser.classList.add(...inactiveClasses);
-      if (btnChicken) btnChicken.classList.add(...inactiveClasses);
+      btnChicken?.classList.add(...activeChickenClasses);
+      btnStrict?.classList.add(...inactiveClasses);
+      btnDraft?.classList.add(...inactiveClasses);
+    } else if (state.answerMode === 'draft') {
+      btnDraft?.classList.add(...activeClasses);
+      btnStrict?.classList.add(...inactiveClasses);
+      btnChicken?.classList.add(...inactiveClasses);
     } else {
-      // 'user'
-      if (btnUser) btnUser.classList.add(...activeClasses);
-      if (btnImproved) btnImproved.classList.add(...inactiveClasses);
-      if (btnChicken) btnChicken.classList.add(...inactiveClasses);
+      btnStrict?.classList.add(...activeClasses);
+      btnDraft?.classList.add(...inactiveClasses);
+      btnChicken?.classList.add(...inactiveClasses);
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // ФИЛЬТР ПО КАТЕГОРИЯМ ВОПРОСОВ
+  // --------------------------------------------------------------------------
+  function initCategoryFilter() {
+    document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeGroup = btn.dataset.group;
+        updateCategoryFilterUI();
+        renderQuestions();
+      });
+    });
+  }
+
+  function updateCategoryFilterUI() {
+    document.querySelectorAll('.cat-filter-btn').forEach(btn => {
+      if (btn.dataset.group === state.activeGroup) {
+        btn.className = 'cat-filter-btn px-3 py-1.5 rounded-lg font-bold bg-indigo-600 text-white shadow-xs transition';
+      } else {
+        btn.className = 'cat-filter-btn px-3 py-1.5 rounded-lg font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-700 transition';
+      }
+    });
   }
 
   // --------------------------------------------------------------------------
   // ВОПРОСЫ (CHEATSHEET)
   // --------------------------------------------------------------------------
-  function renderQuickIndex() {
-    const container = document.getElementById('quick-index-pills');
-    if (!container || !window.APP_DATA) return;
+  function getFilteredQuestions() {
+    if (!window.APP_DATA) return [];
+    const query = state.searchQuery.toLowerCase().trim();
+    const mode = state.answerMode;
 
-    container.innerHTML = window.APP_DATA.questions.map(q => {
+    return window.APP_DATA.questions.filter(q => {
+      if (state.activeGroup !== 'all' && q.group !== state.activeGroup) return false;
+      if (!query) return true;
+      const activeText = mode === 'chicken' ? q.chickenAnswer : (mode === 'draft' ? q.draftAnswer : q.strictAnswer);
+      return (
+        String(q.id) === query ||
+        q.title.toLowerCase().includes(query) ||
+        activeText.toLowerCase().includes(query) ||
+        q.strictAnswer.toLowerCase().includes(query) ||
+        (q.oralDefense && q.oralDefense.toLowerCase().includes(query)) ||
+        (q.category && q.category.toLowerCase().includes(query))
+      );
+    });
+  }
+
+  function renderQuickIndex(list) {
+    const container = document.getElementById('quick-index-pills');
+    if (!container) return;
+
+    container.innerHTML = list.map(q => {
       const isLearned = state.learnedQuestions.has(q.id);
       return `
-        <a href="#question-${q.id}" class="px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1.5 ${
-          isLearned 
-            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' 
+        <a href="#question-${q.id}" class="px-2 py-1 rounded-md text-[11px] font-semibold transition flex items-center gap-1 ${
+          isLearned
+            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
             : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600'
         }">
           <span>№${q.id}</span>
@@ -249,35 +310,26 @@
     const container = document.getElementById('questions-container');
     if (!container || !window.APP_DATA) return;
 
-    const query = state.searchQuery.toLowerCase().trim();
+    const filtered = getFilteredQuestions();
     const mode = state.answerMode;
 
-    const filtered = window.APP_DATA.questions.filter(q => {
-      if (!query) return true;
-      const targetText = mode === 'chicken' ? q.chickenAnswer : (mode === 'improved' ? q.improvedAnswer : q.userAnswer);
-      return (
-        q.title.toLowerCase().includes(query) ||
-        targetText.toLowerCase().includes(query) ||
-        q.userAnswer.toLowerCase().includes(query) ||
-        q.improvedAnswer.toLowerCase().includes(query) ||
-        (q.oralDefense && q.oralDefense.toLowerCase().includes(query)) ||
-        (q.category && q.category.toLowerCase().includes(query))
-      );
-    });
+    renderQuickIndex(filtered);
 
     if (filtered.length === 0) {
       container.innerHTML = `
         <div class="text-center py-12 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-400">
           <p class="text-base font-semibold">Ничего не найдено по запросу «${state.searchQuery}»</p>
           <button id="reset-search-btn" class="mt-3 px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 transition">
-            Сбросить фильтр поиска
+            Сбросить фильтры
           </button>
         </div>
       `;
       document.getElementById('reset-search-btn')?.addEventListener('click', () => {
         state.searchQuery = '';
+        state.activeGroup = 'all';
         const input = document.getElementById('global-search');
         if (input) input.value = '';
+        updateCategoryFilterUI();
         renderQuestions();
       });
       return;
@@ -285,57 +337,60 @@
 
     container.innerHTML = filtered.map(q => {
       const isLearned = state.learnedQuestions.has(q.id);
-      
-      let mainAnswerText = q.userAnswer;
-      let modeBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300">🎯 Твой вариант (из файла)</span>`;
 
-      if (mode === 'improved') {
-        mainAnswerText = q.improvedAnswer;
-        modeBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300">⭐ Улучшенные (BPMN Pro)</span>`;
+      let mainAnswerText = q.strictAnswer;
+      let modeBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300">🎯 Строго по файлу и справке</span>`;
+      let boxColor = 'bg-indigo-50/70 dark:bg-indigo-950/30 border-l-4 border-indigo-500';
+
+      if (mode === 'draft') {
+        mainAnswerText = q.draftAnswer;
+        modeBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300">📝 Основа (черновик)</span>`;
+        boxColor = 'bg-purple-50/70 dark:bg-purple-950/30 border-l-4 border-purple-500';
       } else if (mode === 'chicken') {
         mainAnswerText = q.chickenAnswer;
         modeBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">🐥 Вариант «Цыплёнок» (Блиц)</span>`;
+        boxColor = 'bg-amber-50/70 dark:bg-amber-950/30 border-l-4 border-amber-500';
       }
 
       const formattedAnswer = parseMarkdown(mainAnswerText);
 
       return `
-        <article class="bg-white dark:bg-slate-800 rounded-xl border ${isLearned ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50/15' : 'border-slate-200 dark:border-slate-700'} shadow-sm hover:shadow-md transition-all duration-200 p-5 md:p-6" id="question-${q.id}">
-          
+        <article class="bg-white dark:bg-slate-800 rounded-xl border ${isLearned ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50/15' : 'border-slate-200 dark:border-slate-700'} shadow-sm hover:shadow-md transition-all duration-200 p-5 md:p-6 scroll-mt-24" id="question-${q.id}">
+
           <!-- Header -->
           <header class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-700/60 pb-4 mb-4">
-            <div class="flex items-center gap-3">
-              <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg font-bold text-sm ${isLearned ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'}">
+            <div class="flex items-start gap-3 max-w-2xl">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg font-bold text-sm shrink-0 ${isLearned ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300'}">
                 ${q.id}
               </span>
               <div>
                 <h3 class="text-base md:text-lg font-bold text-slate-900 dark:text-white leading-snug">${q.title}</h3>
-                <span class="inline-block mt-0.5 text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${q.category}</span>
+                <span class="inline-block mt-1 text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">${q.category}</span>
               </div>
             </div>
 
             <!-- Action buttons -->
             <div class="flex items-center gap-2">
-              <button data-speech-id="${q.id}" class="speech-btn no-print flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition" title="Озвучить ответ">
+              <button data-speech-id="${q.id}" class="speech-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition" title="Озвучить ответ">
                 <svg class="w-3.5 h-3.5 text-indigo-500" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
                 <span>Озвучить</span>
               </button>
-              <button data-learn-id="${q.id}" class="learn-btn no-print flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg ${isLearned ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600'} transition">
+              <button data-learn-id="${q.id}" class="learn-btn flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg ${isLearned ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-600'} transition">
                 ${isLearned ? '✓ Выучено' : 'Отметить выученным'}
               </button>
             </div>
           </header>
 
           <!-- Answer Body -->
-          <div class="mb-4 p-4 ${mode === 'chicken' ? 'bg-amber-50/70 dark:bg-amber-950/30 border-l-4 border-amber-500' : (mode === 'improved' ? 'bg-purple-50/70 dark:bg-purple-950/30 border-l-4 border-purple-500' : 'bg-indigo-50/70 dark:bg-indigo-950/30 border-l-4 border-indigo-500')} rounded-r-xl">
-            <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
+          <div class="mb-4 p-4 ${boxColor} rounded-r-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
               <span class="flex items-center gap-1.5">
                 <span>📖</span>
-                <span>Формулировка ответа к вопросу:</span>
+                <span>Ответ к вопросу:</span>
               </span>
               ${modeBadge}
             </div>
-            <div class="text-sm md:text-[15px] space-y-2">
+            <div class="text-sm md:text-[15px] space-y-1.5">
               ${formattedAnswer}
             </div>
           </div>
@@ -344,7 +399,7 @@
           <div class="mb-3 p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border-l-4 border-emerald-500 rounded-r-lg">
             <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-1">
               <span>🗣️</span>
-              <span>Как уверенно сказать на защите (15 секунд):</span>
+              <span>Как сказать на защите (кратко):</span>
             </div>
             <p class="text-xs md:text-sm text-slate-700 dark:text-slate-300 italic leading-relaxed">
               «${q.oralDefense}»
@@ -355,7 +410,7 @@
           <div class="p-3.5 bg-amber-50/80 dark:bg-amber-950/30 border-l-4 border-amber-400 rounded-r-lg">
             <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">
               <span>💡</span>
-              <span>Ловушка преподавателя на защите:</span>
+              <span>На что обратит внимание преподаватель:</span>
             </div>
             <p class="text-xs md:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
               ${q.examTip}
@@ -365,7 +420,6 @@
       `;
     }).join('');
 
-    // Навешиваем слушатели на кнопки "Выучено" и "Озвучить"
     container.querySelectorAll('[data-learn-id]').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const id = parseInt(e.currentTarget.dataset.learnId, 10);
@@ -381,7 +435,6 @@
     });
 
     updateProgressHeader();
-    renderQuickIndex();
   }
 
   function toggleLearned(questionId) {
@@ -389,21 +442,16 @@
       state.learnedQuestions.delete(questionId);
     } else {
       state.learnedQuestions.add(questionId);
-      // Конфетти при изучении
       if (typeof confetti === 'function') {
-        confetti({
-          particleCount: 40,
-          spread: 60,
-          origin: { y: 0.8 }
-        });
+        confetti({ particleCount: 35, spread: 60, origin: { y: 0.8 } });
       }
     }
-    localStorage.setItem('sa_bpmn_learned', JSON.stringify(Array.from(state.learnedQuestions)));
+    localStorage.setItem('sa_pr6_learned', JSON.stringify(Array.from(state.learnedQuestions)));
     renderQuestions();
   }
 
   function updateProgressHeader() {
-    const total = window.APP_DATA ? window.APP_DATA.questions.length : 11;
+    const total = window.APP_DATA ? window.APP_DATA.questions.length : 33;
     const learned = state.learnedQuestions.size;
     const pct = Math.round((learned / total) * 100);
 
@@ -436,755 +484,41 @@
     let textToSpeak = `${q.title}. `;
     if (state.answerMode === 'chicken') {
       textToSpeak += q.chickenAnswer;
-    } else if (state.answerMode === 'improved') {
-      textToSpeak += q.improvedAnswer;
+    } else if (state.answerMode === 'draft') {
+      textToSpeak += q.draftAnswer;
     } else {
-      textToSpeak += q.userAnswer;
+      textToSpeak += q.strictAnswer;
     }
-    // Очищаем markdown символы для приятного звучания
-    textToSpeak = textToSpeak.replace(/[\*\#\`\>]/g, '').replace(/\n+/g, '. ');
+    textToSpeak = textToSpeak.replace(/[\*\#\`\>\|]/g, ' ').replace(/---+/g, ' ').replace(/\n+/g, '. ');
 
     currentUtterance = new SpeechSynthesisUtterance(textToSpeak);
     currentUtterance.lang = 'ru-RU';
     currentUtterance.rate = 1.05;
-
-    currentUtterance.onstart = () => updateSpeechButtons(questionId, true);
     currentUtterance.onend = () => updateSpeechButtons(null);
     currentUtterance.onerror = () => updateSpeechButtons(null);
 
+    updateSpeechButtons(questionId);
     window.speechSynthesis.speak(currentUtterance);
   }
 
-  function updateSpeechButtons(activeId, isPlaying = false) {
-    document.querySelectorAll('.speech-btn').forEach(btn => {
-      const qId = parseInt(btn.dataset.speechId, 10);
+  function updateSpeechButtons(activeId) {
+    document.querySelectorAll('[data-speech-id]').forEach(btn => {
+      const id = parseInt(btn.dataset.speechId, 10);
       const span = btn.querySelector('span');
-      if (isPlaying && qId === activeId) {
+      if (id === activeId) {
         btn.classList.add('bg-indigo-600', 'text-white');
-        btn.classList.remove('bg-slate-100', 'text-slate-700');
-        if (span) span.innerText = 'Остановить';
+        btn.classList.remove('bg-slate-100', 'dark:bg-slate-700', 'text-slate-700', 'dark:text-slate-200');
+        if (span) span.innerText = 'Стоп';
       } else {
         btn.classList.remove('bg-indigo-600', 'text-white');
-        btn.classList.add('bg-slate-100', 'text-slate-700');
+        btn.classList.add('bg-slate-100', 'dark:bg-slate-700', 'text-slate-700', 'dark:text-slate-200');
         if (span) span.innerText = 'Озвучить';
       }
     });
   }
 
   // --------------------------------------------------------------------------
-  // ТЕОРИЯ (THEORY HANDBOOK)
-  // --------------------------------------------------------------------------
-  function renderTheory() {
-    const container = document.getElementById('theory-container');
-    if (!container || !window.APP_DATA) return;
-
-    const searchInput = document.getElementById('theory-search');
-    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-
-    const sections = window.APP_DATA.theorySections.filter(sec => {
-      if (!query) return true;
-      return sec.title.toLowerCase().includes(query) ||
-             sec.summary.toLowerCase().includes(query) ||
-             sec.content.toLowerCase().includes(query);
-    });
-
-    if (sections.length === 0) {
-      container.innerHTML = `
-        <div class="text-center py-10 text-slate-400 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-          <p>Ничего не найдено в справочнике по запросу «${query}»</p>
-        </div>
-      `;
-      return;
-    }
-
-    container.innerHTML = sections.map((sec, idx) => {
-      const formattedContent = parseMarkdown(sec.content);
-      return `
-        <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden" id="${sec.id}">
-          <button class="theory-toggle w-full px-5 py-4 text-left flex items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/80 hover:bg-slate-100/60 dark:hover:bg-slate-700/60 transition border-b border-slate-100 dark:border-slate-700">
-            <div>
-              <h3 class="text-base font-bold text-slate-900 dark:text-white">${sec.title}</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${sec.summary}</p>
-            </div>
-            <svg class="theory-arrow w-5 h-5 text-slate-400 transform transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-          </button>
-          <div class="theory-content p-5 md:p-6 text-sm md:text-[15px] space-y-3 leading-relaxed border-t border-slate-100 dark:border-slate-700/60">
-            ${formattedContent}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    // Слушатели аккордеона
-    container.querySelectorAll('.theory-toggle').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const content = btn.nextElementSibling;
-        const arrow = btn.querySelector('.theory-arrow');
-        content.classList.toggle('hidden');
-        if (content.classList.contains('hidden')) {
-          arrow.classList.remove('rotate-180');
-        } else {
-          arrow.classList.add('rotate-180');
-        }
-      });
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // СИМУЛЯТОР ШЛЮЗОВ BPMN 2.0 (GATEWAY TOKEN SIMULATOR)
-  // --------------------------------------------------------------------------
-  function initGatewaySimulator() {
-    const toggleContainer = document.getElementById('sim-gateway-toggle');
-    if (!toggleContainer) return;
-
-    toggleContainer.querySelectorAll('.sim-gw-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.simGateway = btn.dataset.gw;
-        
-        // Обновляем вид кнопок
-        toggleContainer.querySelectorAll('.sim-gw-btn').forEach(b => {
-          b.classList.remove('bg-white', 'dark:bg-slate-800', 'text-indigo-600', 'dark:text-indigo-400', 'font-bold', 'shadow-xs');
-          b.classList.add('text-slate-600', 'dark:text-slate-300', 'font-medium');
-        });
-        btn.classList.add('bg-white', 'dark:bg-slate-800', 'text-indigo-600', 'dark:text-indigo-400', 'font-bold', 'shadow-xs');
-        btn.classList.remove('text-slate-600', 'dark:text-slate-300', 'font-medium');
-
-        renderSimGatewayControls();
-        renderSimSvg();
-      });
-    });
-
-    renderSimGatewayControls();
-    renderSimSvg();
-  }
-
-  function renderSimGatewayControls() {
-    const container = document.getElementById('sim-controls-container');
-    if (!container) return;
-
-    const gw = state.simGateway;
-
-    if (gw === 'xor') {
-      container.innerHTML = `
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">
-              Условия исходящих потоков для XOR-split:
-            </span>
-            <div class="flex flex-wrap gap-3 text-xs">
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" name="xor-choice" value="cond1" ${state.simXorChoice === 'cond1' ? 'checked' : ''} class="text-indigo-600 focus:ring-indigo-500">
-                <span>Ветка 1: Сумма > 100k ₽ [VIP]</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" name="xor-choice" value="cond2" ${state.simXorChoice === 'cond2' ? 'checked' : ''} class="text-indigo-600 focus:ring-indigo-500">
-                <span>Ветка 2: Сумма > 10k ₽ [Стандарт]</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" name="xor-choice" value="default" ${state.simXorChoice === 'default' ? 'checked' : ''} class="text-indigo-600 focus:ring-indigo-500">
-                <span>Ветка 3: По умолчанию (Default /)</span>
-              </label>
-            </div>
-          </div>
-          <button id="sim-run-btn" class="px-5 py-2.5 rounded-lg bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition shadow-sm flex items-center justify-center gap-2 shrink-0">
-            <span>🚀</span>
-            <span>Запустить токен</span>
-          </button>
-        </div>
-      `;
-
-      container.querySelectorAll('input[name="xor-choice"]').forEach(radio => {
-        radio.addEventListener('change', (e) => {
-          state.simXorChoice = e.target.value;
-          renderSimSvg();
-        });
-      });
-    } else if (gw === 'and') {
-      container.innerHTML = `
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">
-              Параллельное безусловное ветвление (AND):
-            </span>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
-              Шлюз AND не проверяет условия: он одновременно создает 3 параллельных токена по всем веткам!
-            </p>
-          </div>
-          <button id="sim-run-btn" class="px-5 py-2.5 rounded-lg bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition shadow-sm flex items-center justify-center gap-2 shrink-0">
-            <span>🚀</span>
-            <span>Запустить параллельные токены</span>
-          </button>
-        </div>
-      `;
-    } else if (gw === 'or') {
-      container.innerHTML = `
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">
-              Включающий шлюз (OR): выберите сработавшие условия
-            </span>
-            <div class="flex flex-wrap gap-4 text-xs">
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" id="or-chk-a" ${state.simOrBranches.a ? 'checked' : ''} class="rounded text-indigo-600">
-                <span>Ветка A: Отправить SMS</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" id="or-chk-b" ${state.simOrBranches.b ? 'checked' : ''} class="rounded text-indigo-600">
-                <span>Ветка B: Отправить Email</span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" id="or-chk-c" ${state.simOrBranches.c ? 'checked' : ''} class="rounded text-indigo-600">
-                <span>Ветка C: Уведомить Telegram</span>
-              </label>
-            </div>
-          </div>
-          <button id="sim-run-btn" class="px-5 py-2.5 rounded-lg bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition shadow-sm flex items-center justify-center gap-2 shrink-0">
-            <span>🚀</span>
-            <span>Запустить токены</span>
-          </button>
-        </div>
-      `;
-
-      ['a', 'b', 'c'].forEach(branchKey => {
-        const chk = document.getElementById(`or-chk-${branchKey}`);
-        if (chk) {
-          chk.addEventListener('change', (e) => {
-            state.simOrBranches[branchKey] = e.target.checked;
-            renderSimSvg();
-          });
-        }
-      });
-    } else if (gw === 'event') {
-      container.innerHTML = `
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">
-              Событийный шлюз (Event-based): кликните событие, наступившее первым
-            </span>
-            <div class="flex flex-wrap gap-3">
-              <button id="ev-btn-msg" class="px-3.5 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold hover:bg-sky-700 transition flex items-center gap-1.5">
-                <span>✉️</span>
-                <span>Событие 1: Клиент прислал ответ!</span>
-              </button>
-              <button id="ev-btn-timer" class="px-3.5 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 transition flex items-center gap-1.5">
-                <span>⏱️</span>
-                <span>Событие 2: Истек таймер 3 дня!</span>
-              </button>
-            </div>
-          </div>
-          <button id="sim-reset-ev-btn" class="px-4 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-300 transition">
-            Сброс ожидания
-          </button>
-        </div>
-      `;
-
-      document.getElementById('ev-btn-msg')?.addEventListener('click', () => {
-        state.simEventTriggered = 'msg';
-        renderSimSvg();
-      });
-      document.getElementById('ev-btn-timer')?.addEventListener('click', () => {
-        state.simEventTriggered = 'timer';
-        renderSimSvg();
-      });
-      document.getElementById('sim-reset-ev-btn')?.addEventListener('click', () => {
-        state.simEventTriggered = null;
-        renderSimSvg();
-      });
-    }
-
-    const runBtn = document.getElementById('sim-run-btn');
-    if (runBtn) {
-      runBtn.addEventListener('click', () => animateSimToken());
-    }
-  }
-
-  function renderSimSvg() {
-    const svg = document.getElementById('sim-svg-canvas');
-    const explBox = document.getElementById('sim-explanation-box');
-    const statusPill = document.getElementById('sim-status-pill');
-    if (!svg) return;
-
-    const gw = state.simGateway;
-
-    // Символ шлюза
-    let gwSymbol = 'X';
-    if (gw === 'and') gwSymbol = '+';
-    if (gw === 'or') gwSymbol = '○';
-    if (gw === 'event') gwSymbol = '⬟';
-
-    let branch1Active = false;
-    let branch2Active = false;
-    let branch3Active = false;
-    let explText = '';
-
-    if (gw === 'xor') {
-      branch1Active = state.simXorChoice === 'cond1';
-      branch2Active = state.simXorChoice === 'cond2';
-      branch3Active = state.simXorChoice === 'default';
-      explText = `<strong>Шлюз XOR (Исключающий «ИЛИ»):</strong> Из всех исходящих маршрутов активируется <em>строго один</em> — первый, для которого условие истинно. На выходе токен идет по выбранной ветке. На слиянии <strong>XOR-join</strong> токен сразу выходит дальше без ожидания.`;
-      if (statusPill) statusPill.innerText = `XOR: Активен путь [${state.simXorChoice}]`;
-    } else if (gw === 'and') {
-      branch1Active = true;
-      branch2Active = true;
-      branch3Active = true;
-      explText = `<strong>Шлюз AND (Параллельный):</strong> На ветвлении шлюз <em>одновременно</em> создает токены во всех трех ветках. На слиянии <strong>AND-join</strong> процесс ожидает прихода токенов <em>со всех трех маршрутов</em>, и только после сборки всех частей один токен выходит дальше.`;
-      if (statusPill) statusPill.innerText = `AND: Все 3 ветки активны параллельно`;
-    } else if (gw === 'or') {
-      branch1Active = state.simOrBranches.a;
-      branch2Active = state.simOrBranches.b;
-      branch3Active = state.simOrBranches.c;
-      const count = [branch1Active, branch2Active, branch3Active].filter(Boolean).length;
-      explText = `<strong>Шлюз OR (Включающий):</strong> Активирует любую комбинацию путей от 1 до всех (сейчас активно: <strong>${count} из 3</strong>). На слиянии <strong>OR-join</strong> работает «умная синхронизация»: шлюз ждет только те ветки, которые были реально запущены, не блокируя процесс из-за неактивных!`;
-      if (statusPill) statusPill.innerText = `OR: Активно ${count} из 3 веток`;
-    } else if (gw === 'event') {
-      branch1Active = state.simEventTriggered === 'msg';
-      branch2Active = state.simEventTriggered === 'timer';
-      branch3Active = false;
-      if (!state.simEventTriggered) {
-        explText = `<strong>Событийный шлюз (Event-based):</strong> Процесс замирает и ожидает наступления одного из внешних событий. Нажмите кнопку «Пришло сообщение» или «Истек таймер», чтобы увидеть выбор ветки!`;
-        if (statusPill) statusPill.innerText = `Ожидание внешнего события...`;
-      } else if (state.simEventTriggered === 'msg') {
-        explText = `<strong>Победило событие «Сообщение»:</strong> Письмо от клиента пришло первым! Верхняя ветка активировалась, а ветка ожидания таймера мгновенно аннулирована (токен сгорел). Слияние выполняется шлюзом XOR-join.`;
-        if (statusPill) statusPill.innerText = `Событие «Сообщение» перехватило токен!`;
-      } else {
-        explText = `<strong>Победило событие «Таймер (3 дня)»:</strong> Клиент не ответил вовремя. Тайм-аут сработал первым, токен пошел по ветке эскалации, а ветка ожидания сообщения аннулирована.`;
-        if (statusPill) statusPill.innerText = `Тайм-аут 3 дня сработал первым!`;
-      }
-    }
-
-    if (explBox) explBox.innerHTML = explText;
-
-    // Формируем SVG графику
-    const c1 = branch1Active ? '#10b981' : '#475569';
-    const c2 = branch2Active ? '#10b981' : '#475569';
-    const c3 = branch3Active ? '#10b981' : '#475569';
-
-    svg.innerHTML = `
-      <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 8 5 L 0 9 z" fill="#94a3b8" />
-        </marker>
-        <marker id="arrow-green" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 8 5 L 0 9 z" fill="#10b981" />
-        </marker>
-      </defs>
-
-      <!-- Входящий поток -->
-      <circle cx="40" cy="110" r="16" fill="#10b981" fill-opacity="0.2" stroke="#10b981" stroke-width="2" />
-      <text x="40" y="114" fill="#10b981" font-size="10" font-weight="bold" text-anchor="middle">Start</text>
-      
-      <line x1="56" y1="110" x2="130" y2="110" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
-      
-      <!-- Шлюз Split -->
-      <g transform="translate(140, 90)">
-        <polygon points="20,0 40,20 20,40 0,20" fill="#1e293b" stroke="#6366f1" stroke-width="2.5" />
-        <text x="20" y="26" fill="#e0e7ff" font-size="18" font-weight="bold" text-anchor="middle">${gwSymbol}</text>
-      </g>
-      <text x="160" y="80" fill="#94a3b8" font-size="11" text-anchor="middle" font-weight="bold">${gw.toUpperCase()} Split</text>
-
-      <!-- Ветка 1 (Верхняя) -->
-      <path d="M 180 100 Q 210 50, 240 50 L 400 50" fill="none" stroke="${c1}" stroke-width="${branch1Active ? 3 : 1.5}" stroke-dasharray="${branch1Active ? 'none' : '4,4'}" marker-end="url(${branch1Active ? '#arrow-green' : '#arrow'})" />
-      <rect x="260" y="32" width="110" height="34" rx="6" fill="#1e293b" stroke="${c1}" stroke-width="${branch1Active ? 2 : 1}" />
-      <text x="315" y="53" fill="${branch1Active ? '#a7f3d0' : '#64748b'}" font-size="11" font-weight="bold" text-anchor="middle">Ветка 1: VIP / A</text>
-
-      <!-- Ветка 2 (Средняя) -->
-      <path d="M 180 110 L 400 110" fill="none" stroke="${c2}" stroke-width="${branch2Active ? 3 : 1.5}" stroke-dasharray="${branch2Active ? 'none' : '4,4'}" marker-end="url(${branch2Active ? '#arrow-green' : '#arrow'})" />
-      <rect x="260" y="93" width="110" height="34" rx="6" fill="#1e293b" stroke="${c2}" stroke-width="${branch2Active ? 2 : 1}" />
-      <text x="315" y="114" fill="${branch2Active ? '#a7f3d0' : '#64748b'}" font-size="11" font-weight="bold" text-anchor="middle">Ветка 2: Стандарт</text>
-
-      <!-- Ветка 3 (Нижняя) -->
-      <path d="M 180 120 Q 210 170, 240 170 L 400 170" fill="none" stroke="${c3}" stroke-width="${branch3Active ? 3 : 1.5}" stroke-dasharray="${branch3Active ? 'none' : '4,4'}" marker-end="url(${branch3Active ? '#arrow-green' : '#arrow'})" />
-      <rect x="260" y="153" width="110" height="34" rx="6" fill="#1e293b" stroke="${c3}" stroke-width="${branch3Active ? 2 : 1}" />
-      <text x="315" y="174" fill="${branch3Active ? '#a7f3d0' : '#64748b'}" font-size="11" font-weight="bold" text-anchor="middle">Ветка 3: Default</text>
-
-      <!-- Слияние в Шлюз Join -->
-      <path d="M 370 50 Q 420 50, 450 100" fill="none" stroke="${c1}" stroke-width="${branch1Active ? 2.5 : 1}" marker-end="url(#arrow)" />
-      <path d="M 370 110 L 450 110" fill="none" stroke="${c2}" stroke-width="${branch2Active ? 2.5 : 1}" marker-end="url(#arrow)" />
-      <path d="M 370 170 Q 420 170, 450 120" fill="none" stroke="${c3}" stroke-width="${branch3Active ? 2.5 : 1}" marker-end="url(#arrow)" />
-
-      <!-- Шлюз Join -->
-      <g transform="translate(460, 90)">
-        <polygon points="20,0 40,20 20,40 0,20" fill="#1e293b" stroke="#6366f1" stroke-width="2.5" />
-        <text x="20" y="26" fill="#e0e7ff" font-size="18" font-weight="bold" text-anchor="middle">${gwSymbol}</text>
-      </g>
-      <text x="480" y="80" fill="#94a3b8" font-size="11" text-anchor="middle" font-weight="bold">${gw.toUpperCase()} Join</text>
-
-      <!-- Выходной поток -->
-      <line x1="500" y1="110" x2="570" y2="110" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
-      
-      <!-- Финиш -->
-      <circle cx="600" cy="110" r="16" fill="#ef4444" fill-opacity="0.2" stroke="#ef4444" stroke-width="4" />
-      <text x="600" y="114" fill="#fca5a5" font-size="10" font-weight="bold" text-anchor="middle">End</text>
-    `;
-  }
-
-  function animateSimToken() {
-    if (state.isSimRunning) return;
-    state.isSimRunning = true;
-
-    const svg = document.getElementById('sim-svg-canvas');
-    if (!svg) return;
-
-    // Создаем анимированный светящийся токен
-    const token = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    token.setAttribute('r', '7');
-    token.setAttribute('fill', '#38bdf8');
-    token.setAttribute('stroke', '#ffffff');
-    token.setAttribute('stroke-width', '2');
-    token.setAttribute('filter', 'drop-shadow(0 0 6px #38bdf8)');
-    svg.appendChild(token);
-
-    let progress = 0;
-    const interval = setInterval(() => {
-      progress += 0.04;
-      if (progress >= 1) {
-        clearInterval(interval);
-        if (token.parentNode) token.parentNode.removeChild(token);
-        state.isSimRunning = false;
-        return;
-      }
-
-      // Траектория
-      let x = 40 + progress * 560;
-      let y = 110;
-
-      // Если в средней фазе, смещаем по Y в зависимости от активной ветки
-      if (progress > 0.28 && progress < 0.75) {
-        if (state.simGateway === 'xor') {
-          if (state.simXorChoice === 'cond1') y = 50;
-          else if (state.simXorChoice === 'default') y = 170;
-        } else if (state.simGateway === 'event') {
-          if (state.simEventTriggered === 'msg') y = 50;
-          else if (state.simEventTriggered === 'timer') y = 110;
-        }
-      }
-
-      token.setAttribute('cx', x);
-      token.setAttribute('cy', y);
-    }, 25);
-  }
-
-  // --------------------------------------------------------------------------
-  // ИНСПЕКТОР ПРАВИЛ И ЛОВУШЕК BPMN (BPMN RULE CHECKER)
-  // --------------------------------------------------------------------------
-  const BPMN_RULES_DATA = [
-    {
-      title: 'Поток управления (Sequence Flow) между пулами?',
-      status: 'ЗАПРЕЩЕНО СТАНДАРТОМ',
-      isAllowed: false,
-      ruleText: 'Сплошная стрелка Sequence Flow действует строго ВНУТРИ одного пула. Пересекать границы пулов разрешено ТОЛЬКО пунктирным Потокам сообщений (Message Flow).',
-      examDefense: 'Если препод видит сплошную стрелку между пулами — это сразу пересдача. Скажите: «Между пулами только Message Flow».'
-    },
-    {
-      title: 'Таймер как инициирующее (Throwing) событие?',
-      status: 'ЗАПРЕЩЕНО СТАНДАРТОМ',
-      isAllowed: false,
-      ruleText: 'Таймер и Условие в BPMN 2.0 бывают ТОЛЬКО перехватывающими (Catching). Наступление времени или факта нельзя «сгенерировать» в поток, его можно только ожидать.',
-      examDefense: 'Таймер всегда с белым циферблатом (пассивное ожидание задержки или расписания).'
-    },
-    {
-      title: 'Разница между User Task и Manual Task',
-      status: 'ВАЖНОЕ РАЗЛИЧИЕ',
-      isAllowed: true,
-      ruleText: 'User Task выполняется человеком через систему BPMS (кнопка в окне программы). Manual Task выполняется человеком физически в реальном мире без компьютера (курьер, грузчик).',
-      examDefense: 'Если действие не автоматизировано и выполняется руками в реальности — это Manual Task.'
-    },
-    {
-      title: 'Что делает Terminate End в отличие от обычного End?',
-      status: 'КРИТИЧЕСКИЙ НЮАНС',
-      isAllowed: true,
-      ruleText: 'Обычный None End завершает только свою ветку (остальные параллельные ветки продолжают идти). Terminate End мгновенно уничтожает весь экземпляр процесса и обрывает все ветки!',
-      examDefense: 'Любимый вопрос преподавателя. Terminate — это принудительный «kill -9» для всего процесса.'
-    },
-    {
-      title: 'Стартовые события в Ad-Hoc подпроцессе (~)?',
-      status: 'ЗАПРЕЩЕНО СТАНДАРТОМ',
-      isAllowed: false,
-      ruleText: 'В спонтанном подпроцессе (Ad-Hoc, знак тильды) активности выполняются в свободном порядке по усмотрению человека. Начальные и конечные события там запрещены стандартом.',
-      examDefense: 'В Ad-Hoc нет предопределенного потока стрелок, поэтому точек входа и выхода нет.'
-    },
-    {
-      title: 'Что происходит с Data Object после финиша процесса?',
-      status: 'ОБЪЕКТ ИСЧЕЗАЕТ',
-      isAllowed: true,
-      ruleText: 'Объект данных (лист с загнутым уголком) — это локальная переменная экземпляра процесса. При завершении процесса он удаляется из памяти. Не путать с Хранилищем данных (БД)!',
-      examDefense: 'Хранилище данных (бочонок) сохраняется навсегда в БД, а Объект данных живет только во время прогона процесса.'
-    },
-    {
-      title: 'Как связываются данные и задачи в диаграмме?',
-      status: 'ТОЛЬКО АССОЦИАЦИЯМИ',
-      isAllowed: true,
-      ruleText: 'Данные соединяются с задачами Ассоциациями (пунктирные стрелки направления данных). Сплошные Sequence Flow к данным вести категорически запрещено!',
-      examDefense: 'Стрелка ассоциации показывает: данные подаются на вход задачи или являются результатом ее выхода.'
-    },
-    {
-      title: 'В чем разница между XOR-join и OR-join?',
-      status: 'РАЗНАЯ СИНХРОНИЗАЦИЯ',
-      isAllowed: true,
-      ruleText: 'XOR-join пропускает токен сразу же от первой пришедшей ветки без ожидания. OR-join ждет завершения ровно всех реально запущенных на сплите веток, синхронизируя их.',
-      examDefense: 'OR-join умный — он не ждет неактивные ветки, но обязательно дождется все активные.'
-    }
-  ];
-
-  function renderBpmnRules() {
-    const container = document.getElementById('bpmn-rules-matrix');
-    if (!container) return;
-
-    container.innerHTML = BPMN_RULES_DATA.map((rule, idx) => {
-      const isBad = !rule.isAllowed;
-      return `
-        <div class="p-4 rounded-xl border ${isBad ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20' : 'border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/30 dark:bg-slate-800'} transition hover:shadow-sm">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <h4 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
-              ${rule.title}
-            </h4>
-            <span class="px-2 py-0.5 rounded text-[10px] font-black shrink-0 ${isBad ? 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'}">
-              ${rule.status}
-            </span>
-          </div>
-          <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed mb-2.5">
-            ${rule.ruleText}
-          </p>
-          <div class="text-[11px] p-2 rounded-lg bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-400">
-            <strong class="text-indigo-600 dark:text-indigo-400 font-bold">Как сказать на защите:</strong> ${rule.examDefense}
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  // --------------------------------------------------------------------------
-  // ФЛЭШ-КАРТОЧКИ (FLASHCARDS)
-  // --------------------------------------------------------------------------
-  function initFlashcards() {
-    const cardEl = document.getElementById('flashcard');
-    const prevBtn = document.getElementById('fc-prev');
-    const nextBtn = document.getElementById('fc-next');
-    const knowBtn = document.getElementById('fc-know');
-    const dontKnowBtn = document.getElementById('fc-dont-know');
-
-    if (cardEl) {
-      cardEl.addEventListener('click', flipCard);
-    }
-    if (prevBtn) {
-      prevBtn.addEventListener('click', () => changeCard(-1));
-    }
-    if (nextBtn) {
-      nextBtn.addEventListener('click', () => changeCard(1));
-    }
-    if (knowBtn) {
-      knowBtn.addEventListener('click', () => {
-        const card = state.flashcards[state.currentCardIndex];
-        if (card) state.knownCards.add(card.id);
-        localStorage.setItem('sa_bpmn_known_cards', JSON.stringify(Array.from(state.knownCards)));
-        changeCard(1);
-      });
-    }
-    if (dontKnowBtn) {
-      dontKnowBtn.addEventListener('click', () => {
-        const card = state.flashcards[state.currentCardIndex];
-        if (card) state.knownCards.delete(card.id);
-        localStorage.setItem('sa_bpmn_known_cards', JSON.stringify(Array.from(state.knownCards)));
-        changeCard(1);
-      });
-    }
-
-    // Клавиатурные стрелки
-    window.addEventListener('keydown', (e) => {
-      if (state.activeTab !== 'flashcards') return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        flipCard();
-      } else if (e.code === 'ArrowRight') {
-        changeCard(1);
-      } else if (e.code === 'ArrowLeft') {
-        changeCard(-1);
-      }
-    });
-
-    renderFlashcard();
-  }
-
-  function flipCard() {
-    const inner = document.getElementById('flashcard-inner');
-    if (!inner) return;
-    state.isCardFlipped = !state.isCardFlipped;
-    if (state.isCardFlipped) {
-      inner.classList.add('rotate-y-180');
-    } else {
-      inner.classList.remove('rotate-y-180');
-    }
-  }
-
-  function changeCard(delta) {
-    if (state.flashcards.length === 0) return;
-    state.currentCardIndex = (state.currentCardIndex + delta + state.flashcards.length) % state.flashcards.length;
-    state.isCardFlipped = false;
-    const inner = document.getElementById('flashcard-inner');
-    if (inner) inner.classList.remove('rotate-y-180');
-    renderFlashcard();
-  }
-
-  function renderFlashcard() {
-    if (!state.flashcards || state.flashcards.length === 0) return;
-    const card = state.flashcards[state.currentCardIndex];
-    if (!card) return;
-
-    const catEl = document.getElementById('flashcard-category');
-    const frontEl = document.getElementById('flashcard-front');
-    const backEl = document.getElementById('flashcard-back');
-    const counterEl = document.getElementById('fc-counter');
-
-    if (catEl) catEl.innerText = `${card.category} • ${card.tag}`;
-    if (frontEl) frontEl.innerText = card.question;
-    if (backEl) backEl.innerText = card.answer;
-    if (counterEl) counterEl.innerText = `${state.currentCardIndex + 1} / ${state.flashcards.length}`;
-  }
-
-  // --------------------------------------------------------------------------
-  // ЭКЗАМЕНАЦИОННЫЙ ТРЕНАЖЕР (QUIZ)
-  // --------------------------------------------------------------------------
-  function renderQuiz() {
-    const container = document.getElementById('quiz-container');
-    if (!container || !window.APP_DATA || !window.APP_DATA.quiz) return;
-
-    const questions = window.APP_DATA.quiz;
-    if (state.quizIndex >= questions.length) {
-      renderQuizResults();
-      return;
-    }
-
-    const q = questions[state.quizIndex];
-
-    container.innerHTML = `
-      <div class="mb-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span class="font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
-          Вопрос ${state.quizIndex + 1} из ${questions.length}
-        </span>
-        <span class="font-mono font-semibold">Счет: ${state.quizScore}</span>
-      </div>
-
-      <div class="w-full bg-slate-100 dark:bg-slate-700 h-1.5 rounded-full mb-6 overflow-hidden">
-        <div class="bg-indigo-600 h-1.5 transition-all duration-300" style="width: ${(state.quizIndex / questions.length) * 100}%"></div>
-      </div>
-
-      <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-5 leading-snug">
-        ${q.question}
-      </h3>
-
-      <div class="space-y-3 mb-6" id="quiz-options">
-        ${q.options.map((opt, idx) => `
-          <button data-opt-idx="${idx}" class="quiz-opt-btn w-full text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 hover:bg-indigo-50/50 dark:hover:bg-slate-700/60 text-xs sm:text-sm text-slate-800 dark:text-slate-200 transition flex items-start gap-3">
-            <span class="w-6 h-6 rounded-full border border-slate-300 dark:border-slate-600 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-              ${['A', 'B', 'C', 'D'][idx]}
-            </span>
-            <span class="leading-relaxed">${opt}</span>
-          </button>
-        `).join('')}
-      </div>
-
-      <div id="quiz-explanation" class="hidden p-4 rounded-xl mb-6 text-xs sm:text-sm"></div>
-
-      <div class="flex justify-end">
-        <button id="quiz-next-btn" class="hidden px-5 py-2.5 rounded-lg bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition shadow-sm">
-          ${state.quizIndex === questions.length - 1 ? 'Завершить тест' : 'Следующий вопрос →'}
-        </button>
-      </div>
-    `;
-
-    state.isAnswered = false;
-    state.selectedOption = null;
-
-    container.querySelectorAll('.quiz-opt-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        if (state.isAnswered) return;
-        const idx = parseInt(e.currentTarget.dataset.optIdx, 10);
-        handleQuizAnswer(idx, q);
-      });
-    });
-
-    document.getElementById('quiz-next-btn')?.addEventListener('click', () => {
-      state.quizIndex++;
-      renderQuiz();
-    });
-  }
-
-  function handleQuizAnswer(selectedIdx, q) {
-    state.isAnswered = true;
-    state.selectedOption = selectedIdx;
-
-    const optButtons = document.querySelectorAll('.quiz-opt-btn');
-    const explBox = document.getElementById('quiz-explanation');
-    const nextBtn = document.getElementById('quiz-next-btn');
-
-    optButtons.forEach((btn, idx) => {
-      btn.disabled = true;
-      if (idx === q.correct) {
-        btn.classList.remove('border-slate-200', 'dark:border-slate-700', 'bg-slate-50/50');
-        btn.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/40', 'text-emerald-900', 'dark:text-emerald-200', 'font-semibold');
-      } else if (idx === selectedIdx && selectedIdx !== q.correct) {
-        btn.classList.remove('border-slate-200', 'dark:border-slate-700', 'bg-slate-50/50');
-        btn.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/40', 'text-rose-900', 'dark:text-rose-200');
-      }
-    });
-
-    if (selectedIdx === q.correct) {
-      state.quizScore++;
-      explBox.className = 'p-4 rounded-xl mb-6 text-xs sm:text-sm bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200';
-      explBox.innerHTML = `<strong>Верно!</strong> ${q.explanation}`;
-    } else {
-      explBox.className = 'p-4 rounded-xl mb-6 text-xs sm:text-sm bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200';
-      explBox.innerHTML = `<strong>Ошибка!</strong> ${q.explanation}`;
-    }
-    explBox.classList.remove('hidden');
-    if (nextBtn) nextBtn.classList.remove('hidden');
-  }
-
-  function renderQuizResults() {
-    const container = document.getElementById('quiz-container');
-    if (!container || !window.APP_DATA) return;
-
-    const total = window.APP_DATA.quiz.length;
-    const score = state.quizScore;
-    const pct = Math.round((score / total) * 100);
-
-    let message = 'Отличный результат! Вы полностью готовы к защите работы №5.';
-    if (pct < 70) message = 'Рекомендуем повторить теорию и пройти карточки еще раз.';
-
-    container.innerHTML = `
-      <div class="text-center py-6">
-        <div class="w-16 h-16 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-3xl font-black mx-auto mb-4">
-          ${pct >= 70 ? '🎯' : '📚'}
-        </div>
-        <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">
-          Тестирование завершено!
-        </h3>
-        <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
-          ${message}
-        </p>
-
-        <div class="inline-flex items-baseline gap-2 bg-slate-50 dark:bg-slate-900/80 px-6 py-4 rounded-2xl border border-slate-200 dark:border-slate-700 mb-8">
-          <span class="text-4xl font-black text-indigo-600 dark:text-indigo-400">${score}</span>
-          <span class="text-slate-400 text-base">/ ${total} баллов (${pct}%)</span>
-        </div>
-
-        <div>
-          <button id="quiz-restart-btn" class="px-6 py-2.5 rounded-lg bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition shadow-sm">
-            Пройти тест заново
-          </button>
-        </div>
-      </div>
-    `;
-
-    document.getElementById('quiz-restart-btn')?.addEventListener('click', () => {
-      state.quizIndex = 0;
-      state.quizScore = 0;
-      renderQuiz();
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // ГЛОБАЛЬНЫЙ ПОИСК
+  // ПОИСК ПО ВОПРОСАМ
   // --------------------------------------------------------------------------
   function initSearch() {
     const searchInput = document.getElementById('global-search');
@@ -1197,29 +531,473 @@
         renderQuestions();
       });
     }
-
-    const theorySearch = document.getElementById('theory-search');
-    if (theorySearch) {
-      theorySearch.addEventListener('input', () => {
-        renderTheory();
-      });
-    }
   }
 
   // --------------------------------------------------------------------------
-  // ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ (ENTRY POINT)
+  // ТЕОРЕТИЧЕСКИЙ СПРАВОЧНИК (TAB 2)
+  // --------------------------------------------------------------------------
+  function initTheorySearch() {
+    const input = document.getElementById('theory-search');
+    if (input) {
+      input.addEventListener('input', (e) => renderTheory(e.target.value));
+    }
+  }
+
+  function renderTheory(filter = '') {
+    const container = document.getElementById('theory-container');
+    if (!container || !window.APP_DATA) return;
+
+    const q = filter.toLowerCase().trim();
+    const sections = window.APP_DATA.theorySections.filter(s => {
+      if (!q) return true;
+      return s.title.toLowerCase().includes(q) || s.content.toLowerCase().includes(q);
+    });
+
+    if (sections.length === 0) {
+      container.innerHTML = `<div class="p-8 text-center text-slate-400 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">Ничего не найдено по запросу «${filter}».</div>`;
+      return;
+    }
+
+    container.innerHTML = sections.map(sec => `
+      <details class="group bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden" open>
+        <summary class="flex items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer select-none hover:bg-slate-50 dark:hover:bg-slate-700/40 transition">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 shrink-0">
+              ${sec.badge}
+            </span>
+            <h3 class="text-sm md:text-base font-bold text-slate-900 dark:text-white">${sec.title}</h3>
+          </div>
+          <svg class="w-5 h-5 text-slate-400 transition-transform duration-200 group-open:rotate-180 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </summary>
+        <div class="px-5 pb-5 pt-2 border-t border-slate-100 dark:border-slate-700/60 text-sm">
+          ${parseMarkdown(sec.content)}
+        </div>
+      </details>
+    `).join('');
+  }
+
+  // --------------------------------------------------------------------------
+  // ЛАБОРАТОРИЯ 1: 5 РАСПРЕДЕЛЕНИЙ ГЕНЕРАТОРА ЗАДАЧ (TAB 3)
+  // --------------------------------------------------------------------------
+  const DIST_META = {
+    periodic: {
+      name: 'Периодически',
+      color: '#38bdf8',
+      desc: 'Задачи поступают через строго фиксированные равные интервалы времени. Используется для регулярных событий и отладки модели.',
+      example: 'Конвейерная линия: новая деталь поступает строго каждые 5 минут; автоматический опрос сервера раз в 10 минут.'
+    },
+    uniform: {
+      name: 'Равномерно',
+      color: '#34d399',
+      desc: 'Случайное равномерное распределение задач по всему периоду без выраженных пиков и спадов активности.',
+      example: 'Стабильный поток документов в архив или заявок в внутреннюю техподдержку в течение рабочей смены.'
+    },
+    normal: {
+      name: 'Нормально',
+      color: '#a78bfa',
+      desc: 'Случайное нормальное распределение с математическим ожиданием (пиком интенсивности) в центре временного периода.',
+      example: 'Поток посетителей в библиотеку, банк или столовую с максимальной нагрузкой в середине дня (13:00–15:00).'
+    },
+    fading: {
+      name: 'Случайный фединг (затухание)',
+      color: '#fb923c',
+      desc: 'Случайное нормальное распределение с максимумом интенсивности в самом начале периода и плавным затуханием к концу.',
+      example: 'Наплыв клиентов сразу после открытия офиса/поликлиники утром; разбор ночных заказов интернет-магазина в начале смены.'
+    },
+    growth: {
+      name: 'Случайный рост',
+      color: '#f472b6',
+      desc: 'Случайное нормальное распределение с максимумом интенсивности в конце временного периода.',
+      example: 'Нарастающий поток покупателей в супермаркете вечером после работы; подача платёжек в банк перед закрытием дня.'
+    }
+  };
+
+  function distDensity(type, t) {
+    // t in [0, 1]
+    if (type === 'periodic' || type === 'uniform') return 0.55;
+    if (type === 'normal') return 0.1 + 0.85 * Math.exp(-Math.pow((t - 0.5) / 0.2, 2));
+    if (type === 'fading') return 0.08 + 0.88 * Math.exp(-Math.pow(t / 0.36, 2));
+    if (type === 'growth') return 0.08 + 0.88 * Math.exp(-Math.pow((1 - t) / 0.36, 2));
+    return 0.5;
+  }
+
+  function sampleArrivals(type, count = 24) {
+    const pts = [];
+    if (type === 'periodic') {
+      for (let i = 0; i < count; i++) {
+        pts.push((i + 0.5) / count);
+      }
+      return pts;
+    }
+    // Rejection sampling from distDensity
+    let guard = 0;
+    while (pts.length < count && guard < 2000) {
+      guard++;
+      const t = Math.random();
+      const y = Math.random();
+      if (y <= distDensity(type, t)) {
+        pts.push(t);
+      }
+    }
+    return pts.sort((a, b) => a - b);
+  }
+
+  function initDistributionSim() {
+    document.querySelectorAll('.dist-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeDist = btn.dataset.dist;
+        updateDistButtons();
+        renderDistributionSim();
+      });
+    });
+
+    document.getElementById('dist-resample-btn')?.addEventListener('click', () => {
+      renderDistributionSim();
+    });
+  }
+
+  function updateDistButtons() {
+    document.querySelectorAll('.dist-btn').forEach(btn => {
+      if (btn.dataset.dist === state.activeDist) {
+        btn.className = 'dist-btn px-2.5 py-1.5 rounded-md text-xs font-bold bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs';
+      } else {
+        btn.className = 'dist-btn px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+      }
+    });
+  }
+
+  function renderDistributionSim() {
+    const svg = document.getElementById('dist-svg-canvas');
+    const expBox = document.getElementById('dist-explanation-box');
+    if (!svg || !expBox) return;
+
+    const type = state.activeDist;
+    const meta = DIST_META[type];
+    const x0 = 50, x1 = 640, yBase = 160, yTop = 28;
+    const W = x1 - x0;
+    const H = yBase - yTop;
+
+    // Кривая плотности
+    const steps = 60;
+    let pathD = '';
+    let areaD = `M ${x0} ${yBase}`;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const x = x0 + t * W;
+      const y = yBase - distDensity(type, t) * H;
+      pathD += (s === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`);
+      areaD += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    areaD += ` L ${x1} ${yBase} Z`;
+
+    // Точки поступления задач
+    const arrivals = sampleArrivals(type, 26);
+    const dotsSvg = arrivals.map(t => {
+      const cx = (x0 + t * W).toFixed(1);
+      return `<line x1="${cx}" y1="${yBase - 14}" x2="${cx}" y2="${yBase}" stroke="${meta.color}" stroke-width="2" opacity="0.85"/>
+              <circle cx="${cx}" cy="${yBase - 16}" r="3" fill="${meta.color}"/>`;
+    }).join('');
+
+    // Оси времени 09:00 .. 19:00
+    const timeLabels = ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00'];
+    const ticksSvg = timeLabels.map((lbl, idx) => {
+      const tx = x0 + (idx / (timeLabels.length - 1)) * W;
+      return `<line x1="${tx}" y1="${yBase}" x2="${tx}" y2="${yBase + 6}" stroke="#64748b" stroke-width="1"/>
+              <text x="${tx}" y="${yBase + 22}" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="JetBrains Mono, monospace">${lbl}</text>`;
+    }).join('');
+
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="distGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${meta.color}" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="${meta.color}" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      <line x1="${x0}" y1="${yTop}" x2="${x0}" y2="${yBase}" stroke="#475569" stroke-width="1.5"/>
+      <line x1="${x0}" y1="${yBase}" x2="${x1}" y2="${yBase}" stroke="#475569" stroke-width="1.5"/>
+      <text x="16" y="${(yTop + yBase) / 2}" fill="#94a3b8" font-size="11" transform="rotate(-90 16 ${(yTop + yBase) / 2})" text-anchor="middle">Интенсивность</text>
+      <path d="${areaD}" fill="url(#distGrad)"/>
+      <path d="${pathD}" stroke="${meta.color}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      ${dotsSvg}
+      ${ticksSvg}
+      <text x="${x1}" y="20" fill="${meta.color}" font-size="12" font-weight="bold" text-anchor="end">${meta.name}</text>
+    `;
+
+    expBox.innerHTML = `
+      <p class="font-bold text-white mb-1">${meta.name}</p>
+      <p class="text-slate-300 mb-2">${meta.desc}</p>
+      <p class="text-xs text-emerald-300"><strong>Экономический пример:</strong> ${meta.example}</p>
+    `;
+  }
+
+  // --------------------------------------------------------------------------
+  // ЛАБОРАТОРИЯ 2: ИНСПЕКТОР ПРАВИЛ EPC И ЛОВУШЕК БП СИМУЛЯТОР
+  // --------------------------------------------------------------------------
+  const EPC_RULES_DATA = [
+    {
+      title: 'Событие → XOR → две функции (EPC)',
+      verdict: 'ЗАПРЕЩЕНО',
+      ok: false,
+      detail: 'По рис. 1.2 методички (с. 7): событие — пассивное состояние и должно вызывать однозначную реакцию. Принимать решение (XOR) может только Функция!'
+    },
+    {
+      title: 'Событие → OR → две функции (EPC)',
+      verdict: 'ЗАПРЕЩЕНО',
+      ok: false,
+      detail: 'По рис. 1.2 методички (с. 7): при связи события с функциями через OR непонятно, какие действия следует выполнять — оба или одно из них.'
+    },
+    {
+      title: 'Событие → AND → две функции (EPC)',
+      verdict: 'РАЗРЕШЕНО',
+      ok: true,
+      detail: 'Одно событие может однозначно инициировать параллельный запуск сразу нескольких функций через оператор И (AND).'
+    },
+    {
+      title: 'Частичный пропуск событий в БП «Симулятор»',
+      verdict: 'РАЗРЕШЕНО',
+      ok: true,
+      detail: 'На с. 11 методички явно сказано: «При построении модели в БП Симулятор в целях упрощения допускается частичный пропуск событий между функциями».'
+    },
+    {
+      title: '«Выработка» = Завершённые / Созданные × 100%',
+      verdict: 'ОШИБКА НА ЗАЩИТЕ',
+      ok: false,
+      detail: 'На рис. 2.6 создано 250 задач, выполнено 242, а Выработка = 4%! В БП Симулятор «Выработка» отражает общую производительность с учётом простоев и очередей (100% — нет проблем).'
+    },
+    {
+      title: '«Регулятор» в БП Симулятор — это шлюз?',
+      verdict: 'ОШИБКА НА ЗАЩИТЕ',
+      ok: false,
+      detail: 'Нет! По справке БП Симулятор «Регулятор» — это нормо-регулирующий документ (закон, методика, регламент), а логика ветвления задаётся свойствами И/ИЛИ самой Функции.'
+    },
+    {
+      title: 'Два исполнителя на 1 функции без «Совместного выполнения»',
+      verdict: 'ДЕЛЕГИРОВАНИЕ',
+      ok: true,
+      detail: 'Если «Совместное выполнение = Нет», задачу забирает любой свободный исполнитель (как Библиотекарь и Ассистент на рис. 2.8). Если «Да» — нужны оба одновременно.'
+    },
+    {
+      title: '«Фильтр задач» оставлен пустым',
+      verdict: 'ПРОПУСКАЕТ ВСЕ',
+      ok: true,
+      detail: 'Фильтр задач — это список генераторов задач. Если список пуст, через точку контроля или поток свободно проходят задачи от любых генераторов.'
+    }
+  ];
+
+  function renderEpcRules() {
+    const container = document.getElementById('epc-rules-matrix');
+    if (!container) return;
+
+    container.innerHTML = EPC_RULES_DATA.map((rule, idx) => `
+      <details class="group bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-700 p-4 cursor-pointer transition hover:border-indigo-400">
+        <summary class="flex items-center justify-between gap-2 list-none">
+          <span class="text-xs md:text-sm font-bold text-slate-800 dark:text-slate-100">${idx + 1}. ${rule.title}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase shrink-0 ${
+            rule.ok
+              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'
+              : 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300'
+          }">${rule.verdict}</span>
+        </summary>
+        <p class="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          ${rule.detail}
+        </p>
+      </details>
+    `).join('');
+  }
+
+  // --------------------------------------------------------------------------
+  // ФЛЭШ-КАРТОЧКИ (TAB 4)
+  // --------------------------------------------------------------------------
+  function initFlashcards() {
+    const card = document.getElementById('flashcard');
+    card?.addEventListener('click', flipFlashcard);
+
+    document.getElementById('fc-prev')?.addEventListener('click', () => navigateFlashcard(-1));
+    document.getElementById('fc-next')?.addEventListener('click', () => navigateFlashcard(1));
+    document.getElementById('fc-know')?.addEventListener('click', () => {
+      const current = state.flashcards[state.currentCardIndex];
+      if (current) {
+        state.knownCards.add(current.id);
+        localStorage.setItem('sa_pr6_known_cards', JSON.stringify(Array.from(state.knownCards)));
+      }
+      navigateFlashcard(1);
+    });
+    document.getElementById('fc-dont-know')?.addEventListener('click', () => {
+      const current = state.flashcards[state.currentCardIndex];
+      if (current) {
+        state.knownCards.delete(current.id);
+        localStorage.setItem('sa_pr6_known_cards', JSON.stringify(Array.from(state.knownCards)));
+      }
+      navigateFlashcard(1);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (state.activeTab !== 'flashcards') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        flipFlashcard();
+      } else if (e.code === 'ArrowRight') {
+        navigateFlashcard(1);
+      } else if (e.code === 'ArrowLeft') {
+        navigateFlashcard(-1);
+      }
+    });
+  }
+
+  function flipFlashcard() {
+    state.isCardFlipped = !state.isCardFlipped;
+    const inner = document.getElementById('flashcard-inner');
+    if (inner) {
+      inner.classList.toggle('is-flipped', state.isCardFlipped);
+    }
+  }
+
+  function navigateFlashcard(delta) {
+    if (!state.flashcards.length) return;
+    state.currentCardIndex = (state.currentCardIndex + delta + state.flashcards.length) % state.flashcards.length;
+    state.isCardFlipped = false;
+    renderFlashcard();
+  }
+
+  function renderFlashcard() {
+    if (!state.flashcards.length) return;
+    const card = state.flashcards[state.currentCardIndex];
+    const inner = document.getElementById('flashcard-inner');
+    if (inner) inner.classList.remove('is-flipped');
+
+    const catEl = document.getElementById('flashcard-category');
+    const frontEl = document.getElementById('flashcard-front');
+    const backEl = document.getElementById('flashcard-back');
+    const counterEl = document.getElementById('fc-counter');
+
+    if (catEl) catEl.innerText = `${card.category}${state.knownCards.has(card.id) ? ' • ✓ Знаю' : ''}`;
+    if (frontEl) frontEl.innerText = card.front;
+    if (backEl) backEl.innerText = card.back;
+    if (counterEl) counterEl.innerText = `${state.currentCardIndex + 1} / ${state.flashcards.length}`;
+  }
+
+  // --------------------------------------------------------------------------
+  // ЭКЗАМЕНАЦИОННЫЙ ТЕСТ (TAB 5)
+  // --------------------------------------------------------------------------
+  function renderQuiz() {
+    const container = document.getElementById('quiz-container');
+    if (!container || !window.APP_DATA) return;
+
+    const quiz = window.APP_DATA.quiz;
+
+    if (state.quizIndex >= quiz.length) {
+      const pct = Math.round((state.quizScore / quiz.length) * 100);
+      if (pct >= 80 && typeof confetti === 'function') {
+        confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
+      }
+      container.innerHTML = `
+        <div class="text-center py-6 space-y-4">
+          <div class="text-5xl">${pct >= 80 ? '🏆' : (pct >= 60 ? '👍' : '📚')}</div>
+          <h3 class="text-2xl font-black text-slate-900 dark:text-white">Результат: ${state.quizScore} из ${quiz.length} (${pct}%)</h3>
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            ${pct >= 80 ? 'Отличная готовность к защите Практической работы №6!' : 'Повторите проблемные вопросы в шпаргалке и попробуйте снова.'}
+          </p>
+          <button id="quiz-restart-btn" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition shadow-sm">
+            🔄 Пройти тест заново
+          </button>
+        </div>
+      `;
+      document.getElementById('quiz-restart-btn')?.addEventListener('click', () => {
+        state.quizIndex = 0;
+        state.quizScore = 0;
+        state.selectedOption = null;
+        state.isAnswered = false;
+        renderQuiz();
+      });
+      return;
+    }
+
+    const q = quiz[state.quizIndex];
+
+    container.innerHTML = `
+      <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-4">
+        <span class="font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Вопрос ${state.quizIndex + 1} из ${quiz.length}</span>
+        <span class="font-mono font-semibold">Баллы: ${state.quizScore}</span>
+      </div>
+      <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5 mb-5">
+        <div class="bg-indigo-600 h-1.5 rounded-full transition-all" style="width: ${Math.round(((state.quizIndex) / quiz.length) * 100)}%"></div>
+      </div>
+
+      <h3 class="text-base md:text-lg font-bold text-slate-900 dark:text-white mb-5 leading-snug">${q.question}</h3>
+
+      <div class="space-y-2.5" id="quiz-options">
+        ${q.options.map((opt, idx) => {
+          let cls = 'w-full text-left p-3.5 rounded-xl border text-xs md:text-sm font-medium transition ';
+          if (!state.isAnswered) {
+            cls += 'bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-slate-700/60 text-slate-800 dark:text-slate-200';
+          } else if (idx === q.correct) {
+            cls += 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold';
+          } else if (idx === state.selectedOption) {
+            cls += 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-900 dark:text-rose-200';
+          } else {
+            cls += 'bg-slate-50 dark:bg-slate-900/30 border-slate-200 dark:border-slate-700 text-slate-400 opacity-70';
+          }
+          return `<button data-opt-idx="${idx}" ${state.isAnswered ? 'disabled' : ''} class="${cls}">${opt}</button>`;
+        }).join('')}
+      </div>
+
+      ${state.isAnswered ? `
+        <div class="mt-5 p-4 rounded-xl text-xs md:text-sm leading-relaxed ${
+          state.selectedOption === q.correct
+            ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+            : 'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+        }">
+          <div class="font-bold mb-1">${state.selectedOption === q.correct ? '✅ Верно!' : '❌ Неверно.'}</div>
+          <div>${q.explanation}</div>
+        </div>
+        <div class="mt-5 flex justify-end">
+          <button id="quiz-next-btn" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs md:text-sm hover:bg-indigo-700 transition shadow-sm">
+            ${state.quizIndex + 1 === quiz.length ? 'Показать результат →' : 'Следующий вопрос →'}
+          </button>
+        </div>
+      ` : ''}
+    `;
+
+    container.querySelectorAll('[data-opt-idx]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        if (state.isAnswered) return;
+        const idx = parseInt(e.currentTarget.dataset.optIdx, 10);
+        state.selectedOption = idx;
+        state.isAnswered = true;
+        if (idx === q.correct) state.quizScore++;
+        renderQuiz();
+      });
+    });
+
+    document.getElementById('quiz-next-btn')?.addEventListener('click', () => {
+      state.quizIndex++;
+      state.selectedOption = null;
+      state.isAnswered = false;
+      renderQuiz();
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // ИНИЦИАЛИЗАЦИЯ
   // --------------------------------------------------------------------------
   document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     initTabs();
     initAnswerMode();
+    initCategoryFilter();
     initSearch();
-    initGatewaySimulator();
+    initTheorySearch();
+    initDistributionSim();
     initFlashcards();
 
-    // Первоначальный рендер
     renderQuestions();
-    updateProgressHeader();
+    renderTheory();
+    renderDistributionSim();
+    renderEpcRules();
+    renderFlashcard();
+    renderQuiz();
   });
-
 })();
